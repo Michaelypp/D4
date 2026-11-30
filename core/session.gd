@@ -9,6 +9,7 @@ enum Delivery { NONE, NEED_MORE, TOO_MANY, COMPLETE, TIMED_OUT, WRONG_RECIPE, DI
 const INGREDIENT := "Cucumber"
 const SALMON := "Salmon"
 const INGREDIENT_TYPES := [INGREDIENT, SALMON]
+const STOCK_PER_TYPE := 2
 const DELIVERY_BONUS := 5
 const ORDER_TICKS := 100
 
@@ -17,7 +18,7 @@ var dragon: Dragon
 var score := 0
 var ended := false
 var collision_cell := Vector2i(-1, -1)
-var ingredients: Dictionary[String, Vector2i] = {}
+var ingredients: Dictionary[Vector2i, String] = {}
 var customer_cell := Vector2i(-1, -1)
 var customer_order: Dictionary[String, int] = {}
 var cargo: Dictionary[String, int] = {}
@@ -31,17 +32,18 @@ func _init(grid_size: Vector2i, seed_value := 121, layout: Board = null) -> void
 	board = layout if layout != null else Board.bordered(grid_size)
 	dragon = Dragon.new(board.size, 4, board.start)
 	_rng.seed = seed_value
-	_stock_ingredients()
+	var first_step := dragon.next_head()
+	_stock_ingredients(first_step)
 	_spawn_customer()
-	_stock_ingredients()
+	_stock_ingredients(first_step)
 
 
 func tick() -> void:
 	if ended:
 		return
 	var next_head := dragon.next_head()
-	var picked: Variant = ingredients.find_key(next_head)
-	var picking_up := picked != null
+	var picked: String = ingredients.get(next_head, "")
+	var picking_up := not picked.is_empty()
 	var grows := picking_up or _pending_empty_segments > 0
 	var occupied_count := dragon.body.size() - (0 if grows else 1)
 	var body_index := dragon.body.find(next_head)
@@ -60,7 +62,7 @@ func tick() -> void:
 	if picking_up:
 		score += 1
 		cargo[picked] = cargo.get(picked, 0) + 1
-		ingredients.erase(picked)
+		ingredients.erase(next_head)
 		delivery_result = Delivery.NONE
 	if next_head == customer_cell:
 		_try_delivery()
@@ -73,8 +75,7 @@ func tick() -> void:
 			_pending_empty_segments += 1
 			delivery_result = Delivery.TIMED_OUT
 			_spawn_customer(customer_cell)
-	if ingredients.size() < INGREDIENT_TYPES.size() or delivery_result == Delivery.TIMED_OUT:
-		_stock_ingredients()
+	_stock_ingredients()
 
 
 func discard_cargo() -> void:
@@ -95,7 +96,11 @@ func _try_delivery() -> void:
 	if collected < required:
 		delivery_result = Delivery.NEED_MORE
 		return
-	if collected > required:
+	var has_every_required_type := customer_order.keys().all(
+		func(kind): return cargo.get(kind, 0) >= customer_order[kind]
+	)
+	var only_ordered_types := cargo.keys().all(func(kind): return customer_order.has(kind))
+	if collected > required and has_every_required_type and only_ordered_types:
 		delivery_result = Delivery.TOO_MANY
 		return
 
@@ -120,8 +125,8 @@ func _ingredient_count(items: Dictionary[String, int]) -> int:
 	return total
 
 
-func _stock_ingredients() -> void:
-	if ingredients.size() == INGREDIENT_TYPES.size():
+func _stock_ingredients(reserved_cell := Vector2i(-1, -1)) -> void:
+	if ingredients.size() == INGREDIENT_TYPES.size() * STOCK_PER_TYPE:
 		return
 	var needed: Array[String] = []
 	for kind: String in customer_order:
@@ -132,25 +137,28 @@ func _stock_ingredients() -> void:
 	for y in board.size.y:
 		for x in board.size.x:
 			var cell := Vector2i(x, y)
-			if cell == customer_cell or cell in stocked or cell in dragon.body:
+			if cell == reserved_cell or cell == customer_cell:
+				continue
+			if ingredients.has(cell) or cell in dragon.body:
 				continue
 			if not board.is_solid(cell):
 				open_cells.append(cell)
-	if not needed.is_empty() and not needed.any(func(kind): return ingredients.has(kind)):
+	if not needed.is_empty() and not needed.any(func(kind): return kind in stocked):
 		if open_cells.is_empty() and not ingredients.is_empty():
-			var available_kind: String = ingredients.keys()[0]
-			open_cells.append(ingredients[available_kind])
-			ingredients.erase(available_kind)
+			var available_cell: Vector2i = ingredients.keys()[0]
+			open_cells.append(available_cell)
+			ingredients.erase(available_cell)
 		_stock_ingredient(needed[0], open_cells)
 	for kind: String in INGREDIENT_TYPES:
-		if not ingredients.has(kind):
+		var missing := STOCK_PER_TYPE - ingredients.values().count(kind)
+		for _slot in mini(missing, open_cells.size()):
 			_stock_ingredient(kind, open_cells)
 
 
 func _stock_ingredient(kind: String, open_cells: Array[Vector2i]) -> void:
 	if not open_cells.is_empty():
 		var index := _rng.randi_range(0, open_cells.size() - 1)
-		ingredients[kind] = open_cells[index]
+		ingredients[open_cells[index]] = kind
 		open_cells.remove_at(index)
 
 
@@ -160,11 +168,10 @@ func _spawn_customer(previous_cell := Vector2i(-1, -1)) -> void:
 	customer_ticks_left = 0
 	var candidates: Array[Vector2i] = []
 	var neighbors := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
-	var stocked := ingredients.values()
 	for y in board.size.y:
 		for x in board.size.x:
 			var cell := Vector2i(x, y)
-			if cell == previous_cell or cell in stocked or cell in dragon.body:
+			if cell == previous_cell or ingredients.has(cell) or cell in dragon.body:
 				continue
 			if board.kind_at(cell) != "floor":
 				continue

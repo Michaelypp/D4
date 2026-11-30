@@ -24,7 +24,7 @@ var level_index := 0
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
-var ingredient_markers: Dictionary[String, MeshInstance3D] = {}
+var ingredient_markers: Dictionary[String, Array] = {}
 var collision_marker := Label3D.new()
 var customer_marker := MeshInstance3D.new()
 var customer_material := StandardMaterial3D.new()
@@ -254,11 +254,10 @@ func _build_pickup_display() -> void:
 	cucumber.top_radius = 0.28
 	cucumber.bottom_radius = 0.28
 	cucumber.height = 0.20
-	ingredient_markers[Session.INGREDIENT] = _make_ingredient_marker(cucumber, Color("6fff31"))
+	var cucumber_marker := _make_ingredient_marker(cucumber, Color("6fff31"))
 	var salmon := BoxMesh.new()
 	salmon.size = Vector3(0.65, 0.18, 0.34)
 	var salmon_marker := _make_ingredient_marker(salmon, Color("ff7944"))
-	ingredient_markers[Session.SALMON] = salmon_marker
 	var stripe_mesh := BoxMesh.new()
 	stripe_mesh.size = Vector3(0.055, 0.018, 0.35)
 	var stripe_material := StandardMaterial3D.new()
@@ -271,6 +270,8 @@ func _build_pickup_display() -> void:
 		stripe.position = Vector3(x, 0.093, 0.0)
 		stripe.rotation.y = PI / 7.0
 		salmon_marker.add_child(stripe)
+	_add_ingredient_markers(Session.INGREDIENT, cucumber_marker)
+	_add_ingredient_markers(Session.SALMON, salmon_marker)
 	collision_marker.text = "×"
 	collision_marker.font_size = 96
 	collision_marker.outline_size = 14
@@ -359,12 +360,26 @@ func _build_game_over(hud: CanvasLayer) -> void:
 	rows.add_child(restart)
 
 
+func _add_ingredient_markers(kind: String, first: MeshInstance3D) -> void:
+	var markers: Array[MeshInstance3D] = [first]
+	for _slot in range(1, Session.STOCK_PER_TYPE):
+		var marker := first.duplicate() as MeshInstance3D
+		add_child(marker)
+		markers.append(marker)
+	ingredient_markers[kind] = markers
+
+
 func _draw_pickup() -> void:
 	for kind: String in ingredient_markers:
-		var marker := ingredient_markers[kind]
-		marker.visible = session.ingredients.has(kind)
-		if marker.visible:
-			marker.position = _center(session.ingredients[kind]) + Vector3.UP * 0.35
+		var markers := ingredient_markers[kind]
+		var shown := 0
+		for cell: Vector2i in session.ingredients:
+			if session.ingredients[cell] == kind:
+				markers[shown].position = _center(cell) + Vector3.UP * 0.35
+				markers[shown].show()
+				shown += 1
+		for index in range(shown, markers.size()):
+			markers[index].hide()
 	score_label.text = (
 		"Score: %d   |   Cargo: %s" % [session.score, _format_ingredients(session.cargo)]
 	)
