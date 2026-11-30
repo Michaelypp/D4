@@ -85,6 +85,10 @@ func discard_cargo() -> void:
 	_stock_ingredients()
 
 
+func order_ready() -> bool:
+	return not customer_order.is_empty() and cargo == customer_order
+
+
 func _try_delivery() -> void:
 	var required := _ingredient_count(customer_order)
 	var collected := _ingredient_count(cargo)
@@ -95,7 +99,7 @@ func _try_delivery() -> void:
 		delivery_result = Delivery.TOO_MANY
 		return
 
-	if cargo != customer_order:
+	if not order_ready():
 		cargo.clear()
 		_pending_empty_segments += 1
 		delivery_result = Delivery.WRONG_RECIPE

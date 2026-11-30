@@ -27,6 +27,8 @@ var camera := Camera3D.new()
 var ingredient_markers: Dictionary[String, MeshInstance3D] = {}
 var collision_marker := Label3D.new()
 var customer_marker := MeshInstance3D.new()
+var customer_material := StandardMaterial3D.new()
+var score_popup := Label3D.new()
 var score_label := Label.new()
 var order_label := Label.new()
 var order_timer := ProgressBar.new()
@@ -36,6 +38,7 @@ var level_label := Label.new()
 var game_over_panel := PanelContainer.new()
 var final_score_label := Label.new()
 var _movement: Tween
+var _score_animation: Tween
 var _clock := 0.0
 var _started := false
 var _paused := false
@@ -69,6 +72,7 @@ func _select_level() -> void:
 	_paused = false
 	_clock = 0.0
 	_build_stage()
+	_clear_score_popup()
 	_draw_dragon()
 	_draw_pickup()
 
@@ -85,6 +89,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if session.ended:
 			session = Session.new(layout.size, ROUND_SEED, layout)
+			_clear_score_popup()
 			_draw_dragon()
 		_started = true
 		_paused = false
@@ -95,11 +100,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P:
 		_paused = not _paused
-		if _movement != null and _movement.is_valid():
-			if _paused:
-				_movement.pause()
-			else:
-				_movement.play()
+		for animation: Tween in [_movement, _score_animation]:
+			if animation != null and animation.is_valid():
+				if _paused:
+					animation.pause()
+				else:
+					animation.play()
 		_draw_pickup()
 		return
 	if _paused:
@@ -120,11 +126,32 @@ func _process(delta: float) -> void:
 		_clock += delta
 	while _clock >= TICK_SECONDS and not session.ended:
 		_clock -= TICK_SECONDS
+		var old_score := session.score
 		session.tick()
+		if session.score > old_score:
+			_show_score_popup(session.score - old_score)
 		if session.ended:
 			_record_best_score()
 		_draw_dragon(not session.ended)
 		_draw_pickup()
+
+
+func _show_score_popup(points: int) -> void:
+	_clear_score_popup()
+	score_popup.text = "+%d" % points
+	score_popup.position = _center(session.dragon.body[0]) + Vector3.UP * 0.8
+	score_popup.modulate = Color("ffe180") if points > 1 else Color("b6ffcb")
+	score_popup.show()
+	_score_animation = create_tween().set_parallel()
+	_score_animation.tween_property(score_popup, "position:y", 1.9, 0.65)
+	_score_animation.tween_property(score_popup, "modulate:a", 0.0, 0.35).set_delay(0.30)
+	_score_animation.chain().tween_callback(score_popup.hide)
+
+
+func _clear_score_popup() -> void:
+	if _score_animation != null and _score_animation.is_valid():
+		_score_animation.kill()
+	score_popup.hide()
 
 
 func _load_best_scores() -> void:
@@ -254,13 +281,18 @@ func _build_pickup_display() -> void:
 	add_child(collision_marker)
 	var diamond := BoxMesh.new()
 	diamond.size = Vector3(0.53, 0.12, 0.53)
-	var customer_material := StandardMaterial3D.new()
 	customer_material.albedo_color = Color("e449e0")
 	customer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	diamond.material = customer_material
 	customer_marker.mesh = diamond
 	customer_marker.rotation.y = PI / 4.0
 	add_child(customer_marker)
+	score_popup.font_size = 72
+	score_popup.outline_size = 14
+	score_popup.pixel_size = 0.010
+	score_popup.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	score_popup.no_depth_test = true
+	add_child(score_popup)
 
 	var hud := CanvasLayer.new()
 	add_child(hud)
@@ -338,6 +370,7 @@ func _draw_pickup() -> void:
 	)
 	customer_marker.visible = not session.customer_order.is_empty()
 	customer_marker.position = _center(session.customer_cell) + Vector3.UP * 0.6
+	customer_material.albedo_color = Color("ffe180") if session.order_ready() else Color("e449e0")
 	order_label.text = ""
 	order_timer.visible = customer_marker.visible
 	if customer_marker.visible:
@@ -372,7 +405,10 @@ func _draw_pickup() -> void:
 			Session.Delivery.DISCARDED:
 				status_label.text = "Cargo discarded. Collect a fresh order."
 			_:
-				status_label.text = "" if session.cargo.is_empty() else "X: discard cargo"
+				if session.order_ready():
+					status_label.text = "Order ready. Drive to the gold marker."
+				else:
+					status_label.text = "" if session.cargo.is_empty() else "X: discard cargo"
 
 
 func _draw_order_progress() -> void:
