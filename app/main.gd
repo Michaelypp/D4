@@ -26,7 +26,8 @@ var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
 var ingredient_markers: Dictionary[String, Array] = {}
 var collision_marker := Label3D.new()
-var customer_marker := MeshInstance3D.new()
+var customer_marker := Node3D.new()
+var waiting_customer_marker: Node3D
 var customer_material := StandardMaterial3D.new()
 var score_popup := Label3D.new()
 var score_label := Label.new()
@@ -280,14 +281,7 @@ func _build_pickup_display() -> void:
 	collision_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	collision_marker.no_depth_test = true
 	add_child(collision_marker)
-	var diamond := BoxMesh.new()
-	diamond.size = Vector3(0.53, 0.12, 0.53)
-	customer_material.albedo_color = Color("e449e0")
-	customer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	diamond.material = customer_material
-	customer_marker.mesh = diamond
-	customer_marker.rotation.y = PI / 4.0
-	add_child(customer_marker)
+	_build_customer_marker()
 	score_popup.font_size = 72
 	score_popup.outline_size = 14
 	score_popup.pixel_size = 0.010
@@ -327,6 +321,64 @@ func _build_pickup_display() -> void:
 	order_timer.add_theme_stylebox_override("background", timer_track)
 	order_timer.add_theme_stylebox_override("fill", order_timer_fill)
 	_build_game_over(hud)
+
+
+func _build_customer_marker() -> void:
+	add_child(customer_marker)
+	customer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var base := CylinderMesh.new()
+	base.top_radius = 0.40
+	base.bottom_radius = 0.40
+	base.height = 0.06
+	base.material = customer_material
+	_add_customer_part(base, Vector3(0, 0.03, 0))
+
+	var outfit := BoxMesh.new()
+	outfit.size = Vector3(0.43, 0.35, 0.30)
+	outfit.material = customer_material
+	_add_customer_part(outfit, Vector3(0, 0.28, 0))
+
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color("ffcf9f")
+	var head := SphereMesh.new()
+	head.radius = 0.19
+	head.height = 0.33
+	head.material = skin
+	_add_customer_part(head, Vector3(0, 0.55, 0))
+
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("37233e")
+	var hair := SphereMesh.new()
+	hair.radius = 0.2
+	hair.height = 0.16
+	hair.material = dark
+	_add_customer_part(hair, Vector3(0, 0.65, -0.03))
+	var eye := SphereMesh.new()
+	eye.radius = 0.027
+	eye.height = 0.054
+	eye.material = dark
+	var shoe := BoxMesh.new()
+	shoe.size = Vector3(0.15, 0.11, 0.25)
+	shoe.material = dark
+	for side: float in [-1.0, 1.0]:
+		_add_customer_part(eye, Vector3(side * 0.065, 0.55, 0.17))
+		_add_customer_part(shoe, Vector3(side * 0.11, 0.11, 0.06))
+	var waiting_material := StandardMaterial3D.new()
+	waiting_material.albedo_color = Color("7285ce")
+	waiting_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	waiting_customer_marker = customer_marker.duplicate() as Node3D
+	waiting_customer_marker.scale = Vector3.ONE * 0.85
+	for part: MeshInstance3D in waiting_customer_marker.get_children():
+		if part.mesh.material == customer_material:
+			part.material_override = waiting_material
+	add_child(waiting_customer_marker)
+
+
+func _add_customer_part(mesh: PrimitiveMesh, offset: Vector3) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = offset
+	customer_marker.add_child(part)
 
 
 func _build_game_over(hud: CanvasLayer) -> void:
@@ -384,8 +436,10 @@ func _draw_pickup() -> void:
 		"Score: %d   |   Cargo: %s" % [session.score, _format_ingredients(session.cargo)]
 	)
 	customer_marker.visible = not session.customer_order.is_empty()
-	customer_marker.position = _center(session.customer_cell) + Vector3.UP * 0.6
+	customer_marker.position = _center(session.customer_cell)
 	customer_material.albedo_color = Color("ffe180") if session.order_ready() else Color("e449e0")
+	waiting_customer_marker.visible = session.waiting_customer_cell != Session.NO_CUSTOMER_CELL
+	waiting_customer_marker.position = _center(session.waiting_customer_cell)
 	order_label.text = ""
 	order_timer.visible = customer_marker.visible
 	if customer_marker.visible:
@@ -401,6 +455,8 @@ func _draw_pickup() -> void:
 		level_label.text += "  ·  Tab to change"
 	elif _started and not session.ended and not _paused:
 		level_label.text += "  ·  P to pause"
+	if waiting_customer_marker.visible:
+		level_label.text += "  ·  1 waiting"
 	if not _started:
 		status_label.text = "Press Enter or Space to start · Arrow keys to steer"
 	elif _paused:

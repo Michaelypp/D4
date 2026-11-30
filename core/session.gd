@@ -12,6 +12,7 @@ const INGREDIENT_TYPES := [INGREDIENT, SALMON]
 const STOCK_PER_TYPE := 2
 const DELIVERY_BONUS := 5
 const ORDER_TICKS := 100
+const NO_CUSTOMER_CELL := Vector2i(-1, -1)
 
 var board: Board
 var dragon: Dragon
@@ -19,7 +20,8 @@ var score := 0
 var ended := false
 var collision_cell := Vector2i(-1, -1)
 var ingredients: Dictionary[Vector2i, String] = {}
-var customer_cell := Vector2i(-1, -1)
+var customer_cell := NO_CUSTOMER_CELL
+var waiting_customer_cell := NO_CUSTOMER_CELL
 var customer_order: Dictionary[String, int] = {}
 var cargo: Dictionary[String, int] = {}
 var delivery_result := Delivery.NONE
@@ -75,6 +77,10 @@ func tick() -> void:
 			_pending_empty_segments += 1
 			delivery_result = Delivery.TIMED_OUT
 			_spawn_customer(customer_cell)
+	elif customer_order.is_empty():
+		_spawn_customer()
+	if not customer_order.is_empty() and waiting_customer_cell == NO_CUSTOMER_CELL:
+		waiting_customer_cell = _pick_customer_cell()
 	_stock_ingredients()
 
 
@@ -137,7 +143,7 @@ func _stock_ingredients(reserved_cell := Vector2i(-1, -1)) -> void:
 	for y in board.size.y:
 		for x in board.size.x:
 			var cell := Vector2i(x, y)
-			if cell == reserved_cell or cell == customer_cell:
+			if cell == reserved_cell or cell == customer_cell or cell == waiting_customer_cell:
 				continue
 			if ingredients.has(cell) or cell in dragon.body:
 				continue
@@ -162,16 +168,33 @@ func _stock_ingredient(kind: String, open_cells: Array[Vector2i]) -> void:
 		open_cells.remove_at(index)
 
 
-func _spawn_customer(previous_cell := Vector2i(-1, -1)) -> void:
-	customer_cell = Vector2i(-1, -1)
+func _spawn_customer(previous_cell := NO_CUSTOMER_CELL) -> void:
+	customer_cell = NO_CUSTOMER_CELL
 	customer_order.clear()
 	customer_ticks_left = 0
+	if waiting_customer_cell != NO_CUSTOMER_CELL and waiting_customer_cell not in dragon.body:
+		customer_cell = waiting_customer_cell
+	else:
+		customer_cell = _pick_customer_cell(previous_cell)
+	waiting_customer_cell = NO_CUSTOMER_CELL
+	if customer_cell == NO_CUSTOMER_CELL:
+		return
+	for _index in _rng.randi_range(1, 3):
+		var kind: String = INGREDIENT_TYPES[_rng.randi_range(0, INGREDIENT_TYPES.size() - 1)]
+		customer_order[kind] = customer_order.get(kind, 0) + 1
+	customer_ticks_left = ORDER_TICKS
+	waiting_customer_cell = _pick_customer_cell(previous_cell)
+
+
+func _pick_customer_cell(excluded_cell := NO_CUSTOMER_CELL) -> Vector2i:
 	var candidates: Array[Vector2i] = []
 	var neighbors := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 	for y in board.size.y:
 		for x in board.size.x:
 			var cell := Vector2i(x, y)
-			if cell == previous_cell or ingredients.has(cell) or cell in dragon.body:
+			if cell == excluded_cell or cell == customer_cell:
+				continue
+			if ingredients.has(cell) or cell in dragon.body:
 				continue
 			if board.kind_at(cell) != "floor":
 				continue
@@ -179,9 +202,6 @@ func _spawn_customer(previous_cell := Vector2i(-1, -1)) -> void:
 				if board.kind_at(cell + direction) == "wall":
 					candidates.append(cell)
 					break
-	if not candidates.is_empty():
-		customer_cell = candidates[_rng.randi_range(0, candidates.size() - 1)]
-		for _index in _rng.randi_range(1, 3):
-			var kind: String = INGREDIENT_TYPES[_rng.randi_range(0, INGREDIENT_TYPES.size() - 1)]
-			customer_order[kind] = customer_order.get(kind, 0) + 1
-		customer_ticks_left = ORDER_TICKS
+	if candidates.is_empty():
+		return NO_CUSTOMER_CELL
+	return candidates[_rng.randi_range(0, candidates.size() - 1)]
