@@ -27,6 +27,8 @@ var camera := Camera3D.new()
 var ingredient_markers: Dictionary[String, Array] = {}
 var collision_marker := Label3D.new()
 var customer_marker := Node3D.new()
+var customer_avatar := Node3D.new()
+var customer_hint := Label3D.new()
 var waiting_customer_marker: Node3D
 var customer_material := StandardMaterial3D.new()
 var score_popup := Label3D.new()
@@ -43,6 +45,7 @@ var _score_animation: Tween
 var _clock := 0.0
 var _started := false
 var _paused := false
+var _customer_bob := 0.0
 var _best_scores: Dictionary = {}
 
 
@@ -123,6 +126,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if _paused:
 		return
+	if customer_marker.visible and not session.ended:
+		_customer_bob = fposmod(_customer_bob + delta, 1.1)
+		customer_avatar.position.y = 0.11 * (1.0 - cos(_customer_bob * TAU / 1.1))
 	if _started and not session.ended:
 		_clock += delta
 	while _clock >= TICK_SECONDS and not session.ended:
@@ -325,18 +331,19 @@ func _build_pickup_display() -> void:
 
 func _build_customer_marker() -> void:
 	add_child(customer_marker)
+	customer_marker.add_child(customer_avatar)
 	customer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var base := CylinderMesh.new()
 	base.top_radius = 0.40
 	base.bottom_radius = 0.40
 	base.height = 0.06
 	base.material = customer_material
-	_add_customer_part(base, Vector3(0, 0.03, 0))
+	_add_customer_part(customer_marker, base, Vector3(0, 0.03, 0))
 
 	var outfit := BoxMesh.new()
 	outfit.size = Vector3(0.43, 0.35, 0.30)
 	outfit.material = customer_material
-	_add_customer_part(outfit, Vector3(0, 0.28, 0))
+	_add_customer_part(customer_avatar, outfit, Vector3(0, 0.28, 0))
 
 	var skin := StandardMaterial3D.new()
 	skin.albedo_color = Color("ffcf9f")
@@ -344,7 +351,7 @@ func _build_customer_marker() -> void:
 	head.radius = 0.19
 	head.height = 0.33
 	head.material = skin
-	_add_customer_part(head, Vector3(0, 0.55, 0))
+	_add_customer_part(customer_avatar, head, Vector3(0, 0.55, 0))
 
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color("37233e")
@@ -352,7 +359,7 @@ func _build_customer_marker() -> void:
 	hair.radius = 0.2
 	hair.height = 0.16
 	hair.material = dark
-	_add_customer_part(hair, Vector3(0, 0.65, -0.03))
+	_add_customer_part(customer_avatar, hair, Vector3(0, 0.65, -0.03))
 	var eye := SphereMesh.new()
 	eye.radius = 0.027
 	eye.height = 0.054
@@ -361,24 +368,32 @@ func _build_customer_marker() -> void:
 	shoe.size = Vector3(0.15, 0.11, 0.25)
 	shoe.material = dark
 	for side: float in [-1.0, 1.0]:
-		_add_customer_part(eye, Vector3(side * 0.065, 0.55, 0.17))
-		_add_customer_part(shoe, Vector3(side * 0.11, 0.11, 0.06))
+		_add_customer_part(customer_avatar, eye, Vector3(side * 0.065, 0.55, 0.17))
+		_add_customer_part(customer_avatar, shoe, Vector3(side * 0.11, 0.11, 0.06))
 	var waiting_material := StandardMaterial3D.new()
 	waiting_material.albedo_color = Color("7285ce")
 	waiting_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	waiting_customer_marker = customer_marker.duplicate() as Node3D
 	waiting_customer_marker.scale = Vector3.ONE * 0.85
-	for part: MeshInstance3D in waiting_customer_marker.get_children():
+	var waiting_parts := waiting_customer_marker.find_children("*", "MeshInstance3D", true, false)
+	for part: MeshInstance3D in waiting_parts:
 		if part.mesh.material == customer_material:
 			part.material_override = waiting_material
 	add_child(waiting_customer_marker)
+	customer_avatar.add_child(customer_hint)
+	customer_hint.position.y = 1.06
+	customer_hint.font_size = 56
+	customer_hint.outline_size = 12
+	customer_hint.pixel_size = 0.006
+	customer_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	customer_hint.no_depth_test = true
 
 
-func _add_customer_part(mesh: PrimitiveMesh, offset: Vector3) -> void:
+func _add_customer_part(parent: Node3D, mesh: PrimitiveMesh, offset: Vector3) -> void:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.position = offset
-	customer_marker.add_child(part)
+	parent.add_child(part)
 
 
 func _build_game_over(hud: CanvasLayer) -> void:
@@ -437,7 +452,10 @@ func _draw_pickup() -> void:
 	)
 	customer_marker.visible = not session.customer_order.is_empty()
 	customer_marker.position = _center(session.customer_cell)
-	customer_material.albedo_color = Color("ffe180") if session.order_ready() else Color("e449e0")
+	var ready := session.order_ready()
+	customer_material.albedo_color = Color("ffe180") if ready else Color("e449e0")
+	customer_hint.text = "READY" if ready else "ORDER"
+	customer_hint.modulate = Color("ffe180") if ready else Color("ffc3f9")
 	waiting_customer_marker.visible = session.waiting_customer_cell != Session.NO_CUSTOMER_CELL
 	waiting_customer_marker.position = _center(session.waiting_customer_cell)
 	order_label.text = ""
