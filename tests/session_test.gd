@@ -5,7 +5,9 @@ func test_opening_move_does_not_pick_up_ingredients_on_any_restaurant_map() -> v
 	for path in Board.level_paths():
 		var layout := Board.load_level(path)
 		var session := Session.new(layout.size, 121, layout)
-		assert_eq(session.ingredients.size(), Session.INGREDIENT_TYPES.size() * Session.STOCK_PER_TYPE)
+		assert_eq(
+			session.ingredients.size(), Session.INGREDIENT_TYPES.size() * Session.STOCK_PER_TYPE
+		)
 		assert_true(not session.ingredients.has(session.dragon.next_head()))
 		session.tick()
 		assert_eq(session.score, 0)
