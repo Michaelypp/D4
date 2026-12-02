@@ -127,6 +127,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_accept"):
 		_start_run()
 		return
+	if not _started and not session.ended:
+		for action in DIRECTIONS:
+			if event.is_action_pressed(action):
+				_start_run()
+				session.dragon.turn(DIRECTIONS[action])
+				return
 	if not _started or session.ended:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P:
@@ -601,7 +607,7 @@ func _build_start_menu(hud: CanvasLayer) -> void:
 	start_map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(start_map_label)
 	var play := Button.new()
-	play.text = "Start order"
+	play.text = "Start order · Enter / Space"
 	play.focus_mode = Control.FOCUS_NONE
 	_style_menu_button(play, Color("dda565"), Color("251d18"))
 	play.pressed.connect(_start_run)
@@ -614,7 +620,7 @@ func _build_start_menu(hud: CanvasLayer) -> void:
 	maps.visible = levels.size() > 1
 	rows.add_child(maps)
 	var controls := Label.new()
-	controls.text = "Arrow keys to steer\nP to pause  ·  X to discard cargo"
+	controls.text = "Press an arrow key to start and steer\nP to pause  ·  X to discard cargo"
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(controls)
 

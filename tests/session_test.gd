@@ -39,6 +39,17 @@ func test_a_tick_moves_the_dragon_head() -> void:
 	assert_eq(session.dragon.body[0], Vector2i(6, 5))
 
 
+func test_first_direction_moves_the_chef_on_the_first_tick() -> void:
+	var session := Session.new(Vector2i(10, 10))
+	var start := session.dragon.body[0]
+	assert_eq(start, Vector2i(5, 5))
+
+	session.dragon.turn(Vector2i.UP)
+	session.tick()
+
+	assert_eq(session.dragon.body[0], start + Vector2i.UP)
+
+
 func test_the_dragon_starts_on_open_floor_inside_a_wall() -> void:
 	var session := Session.new(Vector2i(10, 10))
 	assert_true(session.board.is_solid(Vector2i(0, 0)))
