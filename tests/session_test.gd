@@ -266,3 +266,23 @@ func test_multiple_ingredient_delivery_shrinks_belt() -> void:
 	assert_true(session.cargo.is_empty())
 	assert_eq(session.dragon.body.size(), 4)
 	assert_eq(session.score, 3 + Session.DELIVERY_BONUS)
+
+
+func test_too_many_correct_ingredients_preserves_cargo() -> void:
+	var session := Session.new(Vector2i(10, 10))
+	session.customer_cell = Vector2i(1, 1)
+	session.customer_order = {Session.SALMON: 1}
+	session.customer_ticks_left = Session.ORDER_TICKS
+	for _index in range(2):
+		session.ingredients = {session.dragon.next_head(): Session.SALMON}
+		session.tick()
+	session.ingredients.clear()
+	session.customer_cell = session.dragon.next_head()
+	var customer := session.customer_cell
+	session.tick()
+	assert_eq(session.delivery_result, Session.Delivery.TOO_MANY)
+	assert_eq(session.cargo[Session.SALMON], 2)
+	assert_eq(session.customer_order[Session.SALMON], 1)
+	assert_eq(session.customer_cell, customer)
+	assert_eq(session.dragon.body.size(), 6)
+	assert_eq(session.score, 2)
