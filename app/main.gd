@@ -4,7 +4,7 @@ extends Node3D
 
 const TICK_SECONDS := 0.2
 const MOVE_SECONDS := 0.17
-const HUD_TITLE_HEIGHT := 38.0
+const HUD_TITLE_HEIGHT := 94.0
 const HUD_HEIGHT := 124.0 + HUD_TITLE_HEIGHT
 const CAMERA_OFFSET := Vector3(0, 20, 10)
 const ROUND_SEED := 121
@@ -277,6 +277,10 @@ func _build_stage() -> void:
 
 func _frame_board() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
+	var hud_title_size := clampi(roundi(viewport_size.x * 0.055), 34, 58)
+	var menu_title_size := clampi(roundi(viewport_size.x * 0.10), 34, 64)
+	game_title.add_theme_font_size_override("font_size", hud_title_size)
+	menu_title.add_theme_font_size_override("font_size", menu_title_size)
 	var play_height := maxf(1.0, viewport_size.y - HUD_HEIGHT)
 	var play_width := maxf(1.0, viewport_size.x)
 	var board_size := float(maxi(layout.size.x, layout.size.y)) * 1.10
@@ -471,6 +475,7 @@ func _build_hud() -> void:
 	add_child(hud)
 	title_font.base_font = load("res://assets/Baloo2.ttf") as Font
 	title_font.variation_opentype = {"wght": 800}
+	title_font.variation_embolden = 0.65
 	hud.add_child(game_title)
 	game_title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	game_title.offset_top = 6.0
@@ -478,7 +483,6 @@ func _build_hud() -> void:
 	game_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	game_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game_title.add_theme_font_override("font", title_font)
-	game_title.add_theme_font_size_override("font_size", 28)
 	game_title.add_theme_color_override("font_color", Color("fff0d1"))
 	game_title.add_theme_constant_override("outline_size", 5)
 
@@ -592,7 +596,6 @@ func _build_start_menu(hud: CanvasLayer) -> void:
 	menu_title.text = "Sushi Conveyor"
 	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_title.add_theme_font_override("font", title_font)
-	menu_title.add_theme_font_size_override("font_size", 38)
 	menu_title.add_theme_color_override("font_color", Color("fff0d1"))
 	rows.add_child(menu_title)
 	start_map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
