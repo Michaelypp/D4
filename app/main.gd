@@ -300,12 +300,17 @@ func _center(cell: Vector2i) -> Vector3:
 
 
 func _make_ingredient_marker(mesh: PrimitiveMesh, color: Color) -> MeshInstance3D:
-	var ingredient := MeshInstance3D.new()
+	var ingredient := _make_ingredient_plate()
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mesh.material = material
 	ingredient.mesh = mesh
+	return ingredient
+
+
+func _make_ingredient_plate() -> MeshInstance3D:
+	var ingredient := MeshInstance3D.new()
 	add_child(ingredient)
 	var base := MeshInstance3D.new()
 	var plate := CylinderMesh.new()
@@ -343,24 +348,7 @@ func _build_pickup_display() -> void:
 
 
 func _build_ingredient_models() -> void:
-	var cucumber := CylinderMesh.new()
-	cucumber.top_radius = 0.34
-	cucumber.bottom_radius = 0.34
-	cucumber.height = 0.14
-	var cucumber_marker := _make_ingredient_marker(cucumber, Color("2d861f"))
-	var flesh := CylinderMesh.new()
-	flesh.top_radius = 0.27
-	flesh.bottom_radius = 0.27
-	flesh.height = 0.025
-	_add_food_detail(cucumber_marker, flesh, Color("bff373"), Vector3(0, 0.075, 0))
-	var seed := BoxMesh.new()
-	seed.size = Vector3(0.06, 0.02, 0.13)
-	for index in 3:
-		var angle := index * TAU / 3.0
-		var offset := Vector3(sin(angle) * 0.12, 0.10, cos(angle) * 0.12)
-		var seed_marker := _add_food_detail(cucumber_marker, seed, Color("fff1ad"), offset)
-		seed_marker.rotation.y = angle
-	_add_ingredient_markers(Session.INGREDIENT, cucumber_marker)
+	_build_cucumber_model()
 
 	var salmon := BoxMesh.new()
 	salmon.size = Vector3(0.65, 0.18, 0.34)
@@ -382,22 +370,52 @@ func _build_ingredient_models() -> void:
 	_build_nori_model()
 
 
+func _build_cucumber_model() -> void:
+	var marker := _make_ingredient_plate()
+	marker.rotation.y = PI / 5.0
+	var cucumber := CapsuleMesh.new()
+	cucumber.radius = 0.14
+	cucumber.height = 0.78
+	var body := _add_food_detail(marker, cucumber, Color("488923"), Vector3.ZERO)
+	body.rotation.z = PI / 2.0
+	var stem := SphereMesh.new()
+	stem.radius = 0.06
+	stem.height = 0.09
+	_add_food_detail(marker, stem, Color("224e19"), Vector3(0.36, 0.0, 0.0))
+	var fleck := BoxMesh.new()
+	fleck.size = Vector3(0.065, 0.026, 0.035)
+	_add_food_detail(marker, fleck, Color("a1d457"), Vector3(-0.19, 0.128, 0.045))
+	_add_food_detail(marker, fleck, Color("a1d457"), Vector3(0.02, 0.14, -0.025))
+	_add_food_detail(marker, fleck, Color("a1d457"), Vector3(0.19, 0.128, 0.04))
+	_add_ingredient_markers(Session.INGREDIENT, marker)
+
+
 func _build_rice_model() -> void:
 	var bowl := CylinderMesh.new()
-	bowl.top_radius = 0.33
-	bowl.bottom_radius = 0.22
-	bowl.height = 0.26
-	var marker := _make_ingredient_marker(bowl, Color("b24438"))
+	bowl.top_radius = 0.36
+	bowl.bottom_radius = 0.21
+	bowl.height = 0.33
+	var marker := _make_ingredient_marker(bowl, Color("a83e32"))
+	var rim := CylinderMesh.new()
+	rim.top_radius = 0.37
+	rim.bottom_radius = 0.37
+	rim.height = 0.055
+	_add_food_detail(marker, rim, Color("e87155"), Vector3(0, 0.16, 0))
+	var interior := CylinderMesh.new()
+	interior.top_radius = 0.30
+	interior.bottom_radius = 0.30
+	interior.height = 0.02
+	_add_food_detail(marker, interior, Color("502c28"), Vector3(0, 0.184, 0))
 	var rice := SphereMesh.new()
-	rice.radius = 0.29
-	rice.height = 0.25
-	_add_food_detail(marker, rice, Color("fff0cf"), Vector3(0, 0.13, 0))
+	rice.radius = 0.25
+	rice.height = 0.16
+	_add_food_detail(marker, rice, Color("fff0cf"), Vector3(0, 0.21, 0))
 	var grain := SphereMesh.new()
 	grain.radius = 0.095
 	grain.height = 0.13
-	_add_food_detail(marker, grain, Color("ffffff"), Vector3(-0.12, 0.23, 0.04))
-	_add_food_detail(marker, grain, Color("ffffff"), Vector3(0.09, 0.24, 0.08))
-	_add_food_detail(marker, grain, Color("ffffff"), Vector3(0.02, 0.24, -0.10))
+	_add_food_detail(marker, grain, Color("ffffff"), Vector3(-0.12, 0.25, 0.04))
+	_add_food_detail(marker, grain, Color("ffffff"), Vector3(0.09, 0.25, 0.08))
+	_add_food_detail(marker, grain, Color("ffffff"), Vector3(0.02, 0.25, -0.10))
 	_add_ingredient_markers(Session.RICE, marker)
 
 
