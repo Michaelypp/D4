@@ -243,3 +243,26 @@ func test_timeout_replaces_customer_and_adds_one_empty_segment() -> void:
 	assert_eq(session.dragon.body.back(), tail)
 	assert_eq(session.cargo[Session.INGREDIENT], 1)
 	assert_eq(session.score, 1)
+
+
+func test_multiple_ingredient_delivery_shrinks_belt() -> void:
+	var session := Session.new(Vector2i(12, 12))
+	session.customer_cell = Vector2i(1, 1)
+	session.customer_ticks_left = Session.ORDER_TICKS
+	for kind: String in [Session.INGREDIENT, Session.SALMON, Session.RICE]:
+		session.ingredients = {session.dragon.next_head(): kind}
+		session.tick()
+	assert_eq(session.dragon.body.size(), 7)
+	assert_eq(session.score, 3)
+	session.ingredients.clear()
+	session.customer_cell = session.dragon.next_head()
+	session.customer_order = {
+		Session.INGREDIENT: 1,
+		Session.SALMON: 1,
+		Session.RICE: 1,
+	}
+	session.tick()
+	assert_eq(session.delivery_result, Session.Delivery.COMPLETE)
+	assert_true(session.cargo.is_empty())
+	assert_eq(session.dragon.body.size(), 4)
+	assert_eq(session.score, 3 + Session.DELIVERY_BONUS)

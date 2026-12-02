@@ -76,6 +76,7 @@ func tick() -> void:
 	_update_customer()
 	_stock_ingredients()
 
+
 func _update_customer() -> void:
 	if customer_ticks_left > 0:
 		customer_ticks_left -= 1
@@ -89,11 +90,13 @@ func _update_customer() -> void:
 	if not customer_order.is_empty() and waiting_customer_cell == NO_CUSTOMER_CELL:
 		waiting_customer_cell = _pick_customer_cell()
 
+
 func _would_collide(next_head: Vector2i, grows: bool) -> bool:
 	var occupied_count := dragon.body.size() - (0 if grows else 1)
 	var body_index := dragon.body.find(next_head)
 	var hits_body := body_index >= 0 and body_index < occupied_count
 	return board.is_solid(next_head) or hits_body
+
 
 func discard_cargo() -> void:
 	if ended or cargo.is_empty():
