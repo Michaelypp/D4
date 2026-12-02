@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dnnbbudejwx6d"
+path="res://.godot/imported/6. Serve, Sushi, Serve! - Dave the Diver Soundtrack 데이브 더 다이버 사운드트랙.mp3-ee14706c3a7b843b8caf2b8659354f9b.mp3str"
+
+[deps]
+
+source_file="res://assets/6. Serve, Sushi, Serve! - Dave the Diver Soundtrack 데이브 더 다이버 사운드트랙.mp3"
+dest_files=["res://.godot/imported/6. Serve, Sushi, Serve! - Dave the Diver Soundtrack 데이브 더 다이버 사운드트랙.mp3-ee14706c3a7b843b8caf2b8659354f9b.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

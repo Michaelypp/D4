@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dtljo4e1hi0nw"
+path="res://.godot/imported/5. Restaurant Prep - Dave the Diver Soundtrack - 데이브 더 다이버 사운드트랙.mp3-8753d8162a0859ef09b4360c82541c0c.mp3str"
+
+[deps]
+
+source_file="res://assets/5. Restaurant Prep - Dave the Diver Soundtrack - 데이브 더 다이버 사운드트랙.mp3"
+dest_files=["res://.godot/imported/5. Restaurant Prep - Dave the Diver Soundtrack - 데이브 더 다이버 사운드트랙.mp3-8753d8162a0859ef09b4360c82541c0c.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

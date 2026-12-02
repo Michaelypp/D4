@@ -8,6 +8,26 @@ const HUD_HEIGHT := 124.0
 const CAMERA_OFFSET := Vector3(0, 20, 10)
 const ROUND_SEED := 121
 const SCORES_PATH := "user://restaurant_scores.cfg"
+const MUSIC_DIR := "res://assets/"
+const MUSIC_TITLE := "Dave the Diver Soundtrack"
+const MUSIC_TAIL := "데이브 더 다이버 사운드트랙.mp3"
+const MUSIC_SUFFIX := MUSIC_TITLE + " - " + MUSIC_TAIL
+const RESTAURANT_TRACKS := {
+	"01 Sushi Bar": MUSIC_DIR + "6. Serve, Sushi, Serve! - " + MUSIC_TITLE + " " + MUSIC_TAIL,
+	"02 Counter Loop": MUSIC_DIR + "5. Restaurant Prep - " + MUSIC_SUFFIX,
+	"03 Dining Room": MUSIC_DIR + "10. Welcome to My Bistro - " + MUSIC_SUFFIX,
+}
+const RESTAURANT_COLORS := {
+	"01 Sushi Bar": Color("b87a49"),
+	"02 Counter Loop": Color("4e938c"),
+	"03 Dining Room": Color("97709b"),
+}
+const PICKUP_VOICES := {
+	Session.INGREDIENT: "res://assets/cucumber.mp3",
+	Session.SALMON: "res://assets/salmon.mp3",
+	Session.RICE: "res://assets/white rice.mp3",
+	Session.NORI: "res://assets/nori.mp3",
+}
 const DIRECTIONS := {
 	"ui_up": Vector2i.UP,
 	"ui_down": Vector2i.DOWN,
@@ -24,6 +44,8 @@ var level_index := 0
 var meshes := {}  # kit piece name -> Mesh, shared by everything that shows it (Flyweight)
 var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
+var music := AudioStreamPlayer.new()
+var pickup_voice := AudioStreamPlayer.new()
 var ingredient_markers: Dictionary[String, Array] = {}
 var collision_marker := Label3D.new()
 var customer_marker := Node3D.new()
@@ -65,6 +87,10 @@ func _ready() -> void:
 		levels.append(Board.bordered(Vector2i(20, 20)))
 		level_names.append("Practice Floor")
 	add_child(camera)
+	music.volume_db = -13.0
+	add_child(music)
+	pickup_voice.volume_db = -3.0
+	add_child(pickup_voice)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	get_viewport().size_changed.connect(_frame_board)
 	_build_pickup_display()
@@ -73,7 +99,7 @@ func _ready() -> void:
 
 func _select_level() -> void:
 	layout = levels[level_index]
-	session = Session.new(layout.size, ROUND_SEED, layout)
+	_reset_session()
 	_started = false
 	_paused = false
 	_clock = 0.0
@@ -118,19 +144,48 @@ func _next_level() -> void:
 	if levels.size() > 1 and (not _started or session.ended):
 		level_index = (level_index + 1) % levels.size()
 		_select_level()
+		_play_restaurant_music()
 
 
 func _start_run() -> void:
 	if _started and not session.ended:
 		return
 	if session.ended:
-		session = Session.new(layout.size, ROUND_SEED, layout)
+		_reset_session()
 		_clear_score_popup()
 		_draw_dragon()
 	_started = true
 	_paused = false
 	_clock = 0.0
+	_play_restaurant_music()
 	_draw_pickup()
+
+
+func _reset_session() -> void:
+	pickup_voice.stop()
+	session = Session.new(layout.size, ROUND_SEED, layout)
+	session.ingredient_picked.connect(_play_pickup_voice)
+
+
+func _play_pickup_voice(kind: String) -> void:
+	var path: String = PICKUP_VOICES.get(kind, "")
+	if not path.is_empty() and ResourceLoader.exists(path):
+		pickup_voice.stream = load(path) as AudioStream
+		pickup_voice.play()
+
+
+func _play_restaurant_music() -> void:
+	var path: String = RESTAURANT_TRACKS.get(level_names[level_index], "")
+	if path.is_empty() or not ResourceLoader.exists(path):
+		music.stop()
+		return
+	if music.playing and music.stream.resource_path == path:
+		return
+	var track := load(path) as AudioStreamMP3
+	if track != null:
+		track.loop = true
+		music.stream = track
+		music.play()
 
 
 func _process(delta: float) -> void:
@@ -194,7 +249,8 @@ func _record_best_score() -> void:
 func _build_stage() -> void:
 	if stage != null:
 		stage.free()
-	stage = Stage.new(layout.tiles, meshes, layout.size)
+	var accent: Color = RESTAURANT_COLORS.get(level_names[level_index], Color("b87a49"))
+	stage = Stage.new(layout.tiles, meshes, layout.size, accent)
 	add_child(stage)
 	var center := Vector3(layout.size.x / 2.0, 0.0, layout.size.y / 2.0)
 	camera.position = center + CAMERA_OFFSET
@@ -267,35 +323,7 @@ func _make_ingredient_marker(mesh: PrimitiveMesh, color: Color) -> MeshInstance3
 
 
 func _build_pickup_display() -> void:
-	var cucumber := CylinderMesh.new()
-	cucumber.top_radius = 0.28
-	cucumber.bottom_radius = 0.28
-	cucumber.height = 0.20
-	var cucumber_marker := _make_ingredient_marker(cucumber, Color("6fff31"))
-	var salmon := BoxMesh.new()
-	salmon.size = Vector3(0.65, 0.18, 0.34)
-	var salmon_marker := _make_ingredient_marker(salmon, Color("ff7944"))
-	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(0.055, 0.018, 0.35)
-	var stripe_material := StandardMaterial3D.new()
-	stripe_material.albedo_color = Color("fff0d6")
-	stripe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	stripe_mesh.material = stripe_material
-	for x: float in [-0.18, 0.0, 0.18]:
-		var stripe := MeshInstance3D.new()
-		stripe.mesh = stripe_mesh
-		stripe.position = Vector3(x, 0.093, 0.0)
-		stripe.rotation.y = PI / 7.0
-		salmon_marker.add_child(stripe)
-	_add_ingredient_markers(Session.INGREDIENT, cucumber_marker)
-	_add_ingredient_markers(Session.SALMON, salmon_marker)
-	var rice := SphereMesh.new()
-	rice.radius = 0.29
-	rice.height = 0.24
-	_add_ingredient_markers(Session.RICE, _make_ingredient_marker(rice, Color("fff4dc")))
-	var nori := BoxMesh.new()
-	nori.size = Vector3(0.52, 0.13, 0.45)
-	_add_ingredient_markers(Session.NORI, _make_ingredient_marker(nori, Color("197271")))
+	_build_ingredient_models()
 	collision_marker.text = "×"
 	collision_marker.font_size = 96
 	collision_marker.outline_size = 14
@@ -311,7 +339,99 @@ func _build_pickup_display() -> void:
 	score_popup.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	score_popup.no_depth_test = true
 	add_child(score_popup)
+	_build_hud()
 
+
+func _build_ingredient_models() -> void:
+	var cucumber := CylinderMesh.new()
+	cucumber.top_radius = 0.34
+	cucumber.bottom_radius = 0.34
+	cucumber.height = 0.14
+	var cucumber_marker := _make_ingredient_marker(cucumber, Color("2d861f"))
+	var flesh := CylinderMesh.new()
+	flesh.top_radius = 0.27
+	flesh.bottom_radius = 0.27
+	flesh.height = 0.025
+	_add_food_detail(cucumber_marker, flesh, Color("bff373"), Vector3(0, 0.075, 0))
+	var seed := BoxMesh.new()
+	seed.size = Vector3(0.06, 0.02, 0.13)
+	for index in 3:
+		var angle := index * TAU / 3.0
+		var offset := Vector3(sin(angle) * 0.12, 0.10, cos(angle) * 0.12)
+		var seed_marker := _add_food_detail(cucumber_marker, seed, Color("fff1ad"), offset)
+		seed_marker.rotation.y = angle
+	_add_ingredient_markers(Session.INGREDIENT, cucumber_marker)
+
+	var salmon := BoxMesh.new()
+	salmon.size = Vector3(0.65, 0.18, 0.34)
+	var salmon_marker := _make_ingredient_marker(salmon, Color("ff7944"))
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.055, 0.018, 0.35)
+	var stripe_material := StandardMaterial3D.new()
+	stripe_material.albedo_color = Color("fff0d6")
+	stripe_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stripe_mesh.material = stripe_material
+	for x: float in [-0.18, 0.0, 0.18]:
+		var stripe := MeshInstance3D.new()
+		stripe.mesh = stripe_mesh
+		stripe.position = Vector3(x, 0.093, 0.0)
+		stripe.rotation.y = PI / 7.0
+		salmon_marker.add_child(stripe)
+	_add_ingredient_markers(Session.SALMON, salmon_marker)
+	_build_rice_model()
+	_build_nori_model()
+
+
+func _build_rice_model() -> void:
+	var bowl := CylinderMesh.new()
+	bowl.top_radius = 0.33
+	bowl.bottom_radius = 0.22
+	bowl.height = 0.26
+	var marker := _make_ingredient_marker(bowl, Color("b24438"))
+	var rice := SphereMesh.new()
+	rice.radius = 0.29
+	rice.height = 0.25
+	_add_food_detail(marker, rice, Color("fff0cf"), Vector3(0, 0.13, 0))
+	var grain := SphereMesh.new()
+	grain.radius = 0.095
+	grain.height = 0.13
+	_add_food_detail(marker, grain, Color("ffffff"), Vector3(-0.12, 0.23, 0.04))
+	_add_food_detail(marker, grain, Color("ffffff"), Vector3(0.09, 0.24, 0.08))
+	_add_food_detail(marker, grain, Color("ffffff"), Vector3(0.02, 0.24, -0.10))
+	_add_ingredient_markers(Session.RICE, marker)
+
+
+func _build_nori_model() -> void:
+	var nori := BoxMesh.new()
+	nori.size = Vector3(0.61, 0.045, 0.48)
+	var marker := _make_ingredient_marker(nori, Color("263c18"))
+	var middle := _add_food_detail(marker, nori, Color("648143"), Vector3(-0.035, 0.035, 0.03))
+	middle.rotation.y = -0.19
+	var top := _add_food_detail(marker, nori, Color("284a2a"), Vector3(0.035, 0.075, -0.03))
+	top.rotation.y = 0.17
+	var fleck := BoxMesh.new()
+	fleck.size = Vector3(0.105, 0.02, 0.035)
+	_add_food_detail(top, fleck, Color("93a557"), Vector3(-0.17, 0.027, -0.10))
+	_add_food_detail(top, fleck, Color("779349"), Vector3(0.10, 0.027, -0.04))
+	_add_food_detail(top, fleck, Color("93a557"), Vector3(-0.04, 0.027, 0.12))
+	_add_ingredient_markers(Session.NORI, marker)
+
+
+func _add_food_detail(
+	parent: Node3D, mesh: PrimitiveMesh, color: Color, offset: Vector3
+) -> MeshInstance3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	piece.material_override = material
+	piece.position = offset
+	parent.add_child(piece)
+	return piece
+
+
+func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	hud.add_child(score_label)

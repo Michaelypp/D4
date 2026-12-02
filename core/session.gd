@@ -4,6 +4,8 @@
 class_name Session
 extends RefCounted
 
+signal ingredient_picked(kind: String)
+
 enum Delivery { NONE, NEED_MORE, TOO_MANY, COMPLETE, TIMED_OUT, WRONG_RECIPE, DISCARDED }
 
 const INGREDIENT := "Cucumber"
@@ -68,6 +70,7 @@ func tick() -> void:
 		cargo[picked] = cargo.get(picked, 0) + 1
 		ingredients.erase(next_head)
 		delivery_result = Delivery.NONE
+		ingredient_picked.emit(picked)
 	if next_head == customer_cell:
 		_try_delivery()
 		if delivery_result in [Delivery.COMPLETE, Delivery.WRONG_RECIPE]:

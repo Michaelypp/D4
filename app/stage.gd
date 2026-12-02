@@ -37,9 +37,11 @@ static func _use_vertex_colors(mesh: Mesh) -> void:
 
 ## tiles maps each cell (Vector2i) to a kind name ("floor", "wall", ...); meshes maps
 ## kind names to the kit's meshes. A new kind needs a mesh, not new code here.
-func _init(tiles: Dictionary, meshes: Dictionary, board_size: Vector2i) -> void:
+func _init(
+	tiles: Dictionary, meshes: Dictionary, board_size: Vector2i, accent := Color("b87a49")
+) -> void:
 	rng.seed = 121
-	add_child(_world())
+	add_child(_world(accent))
 	add_child(_sun())
 	var cells_of := {}  # kind -> the cells that hold it
 	for cell in tiles:
@@ -50,16 +52,16 @@ func _init(tiles: Dictionary, meshes: Dictionary, board_size: Vector2i) -> void:
 		else:
 			push_warning("The kit has no piece named %s; add one and run deno task art" % kind)
 	add_child(_skirt())
-	add_child(_floorboards(board_size))
-	_add_lanterns(board_size)
+	add_child(_floorboards(board_size, accent))
+	_add_lanterns(board_size, accent)
 
 
 ## Sky, ambient light, tonemapping, glow, ambient occlusion, and fog in one resource.
-func _world() -> WorldEnvironment:
+func _world(accent: Color) -> WorldEnvironment:
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = SKY_TOP
-	sky_material.sky_horizon_color = HORIZON
-	sky_material.ground_horizon_color = HORIZON
+	sky_material.sky_horizon_color = HORIZON.lerp(accent, 0.38)
+	sky_material.ground_horizon_color = sky_material.sky_horizon_color
 	sky_material.ground_bottom_color = EARTH
 	var sky := Sky.new()
 	sky.sky_material = sky_material
@@ -84,7 +86,7 @@ func _world() -> WorldEnvironment:
 	# Depth fog fades the far floor to the horizon color, hiding the edge of the world.
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_light_color = HORIZON.darkened(0.2)
+	environment.fog_light_color = sky_material.sky_horizon_color.darkened(0.2)
 	environment.fog_depth_begin = 22.0
 	environment.fog_depth_end = 70.0
 	environment.fog_sky_affect = 0.0
@@ -119,7 +121,7 @@ func _skirt() -> MeshInstance3D:
 	return skirt
 
 
-func _floorboards(board_size: Vector2i) -> MultiMeshInstance3D:
+func _floorboards(board_size: Vector2i, accent: Color) -> MultiMeshInstance3D:
 	var wood := StandardMaterial3D.new()
 	wood.vertex_color_use_as_albedo = true
 	wood.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -135,14 +137,15 @@ func _floorboards(board_size: Vector2i) -> MultiMeshInstance3D:
 	for index in boards.instance_count:
 		var z := board_size.y / 2.0 + (index - 80) * 0.75
 		boards.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(0, -0.27, z)))
-		boards.set_instance_color(index, shades[index % shades.size()])
+		var shade: Color = shades[index % shades.size()]
+		boards.set_instance_color(index, shade.lerp(accent, 0.32))
 	var floorboards := MultiMeshInstance3D.new()
 	floorboards.multimesh = boards
 	floorboards.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return floorboards
 
 
-func _add_lanterns(board_size: Vector2i) -> void:
+func _add_lanterns(board_size: Vector2i, accent: Color) -> void:
 	var bronze := StandardMaterial3D.new()
 	bronze.albedo_color = Color("896044")
 	var stand := CylinderMesh.new()
@@ -151,9 +154,9 @@ func _add_lanterns(board_size: Vector2i) -> void:
 	stand.height = 0.40
 	stand.material = bronze
 	var paper := StandardMaterial3D.new()
-	paper.albedo_color = Color("ffca81")
+	paper.albedo_color = Color("ffefd2").lerp(accent, 0.5)
 	paper.emission_enabled = true
-	paper.emission = Color("d69441")
+	paper.emission = Color("fff3ca").lerp(accent, 0.65)
 	var shade := SphereMesh.new()
 	shade.radius = 0.42
 	shade.height = 0.84
