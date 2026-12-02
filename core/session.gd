@@ -51,10 +51,7 @@ func tick() -> void:
 	var picked: String = ingredients.get(next_head, "")
 	var picking_up := not picked.is_empty()
 	var grows := picking_up or _pending_empty_segments > 0
-	var occupied_count := dragon.body.size() - (0 if grows else 1)
-	var body_index := dragon.body.find(next_head)
-	var hits_body := body_index >= 0 and body_index < occupied_count
-	if board.is_solid(next_head) or hits_body:
+	if _would_collide(next_head, grows):
 		collision_cell = next_head
 		ended = true
 		return
@@ -76,6 +73,10 @@ func tick() -> void:
 		if delivery_result in [Delivery.COMPLETE, Delivery.WRONG_RECIPE]:
 			_stock_ingredients()
 			return
+	_update_customer()
+	_stock_ingredients()
+
+func _update_customer() -> void:
 	if customer_ticks_left > 0:
 		customer_ticks_left -= 1
 		if customer_ticks_left == 0:
@@ -84,10 +85,15 @@ func tick() -> void:
 			_spawn_customer(customer_cell)
 	elif customer_order.is_empty():
 		_spawn_customer()
+
 	if not customer_order.is_empty() and waiting_customer_cell == NO_CUSTOMER_CELL:
 		waiting_customer_cell = _pick_customer_cell()
-	_stock_ingredients()
 
+func _would_collide(next_head: Vector2i, grows: bool) -> bool:
+	var occupied_count := dragon.body.size() - (0 if grows else 1)
+	var body_index := dragon.body.find(next_head)
+	var hits_body := body_index >= 0 and body_index < occupied_count
+	return board.is_solid(next_head) or hits_body
 
 func discard_cargo() -> void:
 	if ended or cargo.is_empty():
