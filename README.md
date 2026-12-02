@@ -1,8 +1,30 @@
-# D4 dev starter (proof of concept)
+# Sushi Conveyer
 
-A voxel dragon on a grid, snake rules: Godot and Blender, driven from text, with the same task
-habits as D3. The dragon moves and turns; food, growth, and collisions are yours to add,
-in `core/session.gd`.
+Steer a robot chef through a sushi restaurant and complete orders. Collect cucumber, salmon, rice, and nori and bring the exact ingredients to a customer before time runs out. Each item pickup adds one point and segment to the conveyer belt, Successful deliveries add on bonus points that shorten the conveyer belt so there is more room to move around.
+
+[Play Sushi Conveyer](https://michaelypp.github.io/D4/)
+
+## How to Play
+- Start order or Enter / Space: Start a run
+- Arrow keys: Steer the robot chef
+- P: Pause or resume
+- X: Discard cargo
+- Tab: Switch restaurants before starting or after a crash
+- Enter / Space: Restart after a crash
+
+Check for order ingredients and the timer in the top right HUD. Drive to the gold marker to complete a delivery. Crashing into an obstacle, wall, or the robots conveyer belt will end the game run.
+
+## Running Sushi Conveyer Locally
+1. run deno task setup
+2. run deno task dev to play
+3. run deno task art to view the Blender kit
+
+## Adding a tile kind
+1. Add a new tile name to Board.TILES in core/board.gd.
+2. Assign an unused character to it in the same file’s level legend.
+3. Add a mesh builder under the matching tile name in tools/build_art.py.
+4. Use the new character in a layout under levels/. Surround the map with walls, and leave three open cells to the left of S and one to its right.
+5. Run deno task art to rebuild the kit. Open the layout to check its appearance and playability, then run deno task ci.
 
 | You want to | Run | What happens |
 | --- | --- | --- |
