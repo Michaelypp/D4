@@ -1,8 +1,9 @@
-# Sushi Conveyer
+# Sushi Conveyor
 
-Steer a robot chef through a sushi restaurant and complete orders. Collect cucumber, salmon, rice, and nori and bring the exact ingredients to a customer before time runs out. Each item pickup adds one point and segment to the conveyer belt, Successful deliveries add on bonus points that shorten the conveyer belt so there is more room to move around.
+Steer a robot chef through a sushi restaurant and complete orders. Collect cucumber, salmon, rice, and nori and bring the exact ingredients to a customer before time runs out. Each item pickup adds one point and segment to the conveyor belt, Successful deliveries add on bonus points that shorten the conveyor belt so there is more room to move around.
 
-[Play Sushi Conveyer](https://michaelypp.github.io/D4/)
+[Play Sushi Conveyor](https://michaelypp.github.io/D4/)
+![Sushi Conveyor gameplay showing the robot chef, conveyor belt, and customer order](docs/game_screenshot.png)
 
 ## How to Play
 - Start order or Enter / Space: Start a run
@@ -12,9 +13,9 @@ Steer a robot chef through a sushi restaurant and complete orders. Collect cucum
 - Tab: Switch restaurants before starting or after a crash
 - Enter / Space: Restart after a crash
 
-Check for order ingredients and the timer in the top right HUD. Drive to the gold marker to complete a delivery. Crashing into an obstacle, wall, or the robots conveyer belt will end the game run.
+Check for order ingredients and the timer in the top right HUD. Drive to the gold marker to complete a delivery. Crashing into an obstacle, wall, or the robots conveyor belt will end the game run.
 
-## Running Sushi Conveyer Locally
+## Running Sushi Conveyor Locally
 1. run deno task setup
 2. run deno task dev to play
 3. run deno task art to view the Blender kit
@@ -26,6 +27,7 @@ Check for order ingredients and the timer in the top right HUD. Drive to the gol
 4. Use the new character in a layout under levels/. Surround the map with walls, and leave three open cells to the left of S and one to its right.
 5. Run deno task art to rebuild the kit. Open the layout to check its appearance and playability, then run deno task ci.
 
+---------------------------------------------------------------------------------
 | You want to | Run | What happens |
 | --- | --- | --- |
 | Get the tools | `deno task setup` | Downloads pinned Godot 4.7.2 and only its web export template into `.tools/` |

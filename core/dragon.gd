@@ -27,12 +27,11 @@ func turn(direction: Vector2i) -> void:
 	_turns.append(direction)
 
 
-## Advance one cell, taking the next queued turn first. Wrapping around the grid is a
-## placeholder: once Session ends the run at solid tiles, the dragon never reaches an edge.
+## Advance one cell, taking the next queued turn first. The head may move beyond the grid.
 func next_head() -> Vector2i:
 	var direction: Vector2i = heading if _turns.is_empty() else _turns.front()
 	var head := body[0] + direction
-	return Vector2i(posmod(head.x, size.x), posmod(head.y, size.y))
+	return head
 
 
 func tick() -> void:
