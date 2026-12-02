@@ -9,6 +9,7 @@ const CAMERA_OFFSET := Vector3(0, 20, 10)
 const ROUND_SEED := 121
 const SCORES_PATH := "user://restaurant_scores.cfg"
 const MUSIC_DIR := "res://assets/"
+const MONEY_SOUND_FILE := "Money Cash Sound Effect 🔊 Free Download Meme, Gaming, Edit Use.mp3"
 const MUSIC_TITLE := "Dave the Diver Soundtrack"
 const MUSIC_TAIL := "데이브 더 다이버 사운드트랙.mp3"
 const MUSIC_SUFFIX := MUSIC_TITLE + " - " + MUSIC_TAIL
@@ -46,6 +47,7 @@ var segments: Array[MeshInstance3D] = []
 var camera := Camera3D.new()
 var music := AudioStreamPlayer.new()
 var pickup_voice := AudioStreamPlayer.new()
+var delivery_sound := AudioStreamPlayer.new()
 var ingredient_markers: Dictionary[String, Array] = {}
 var collision_marker := Label3D.new()
 var customer_marker := Node3D.new()
@@ -91,6 +93,9 @@ func _ready() -> void:
 	add_child(music)
 	pickup_voice.volume_db = -3.0
 	add_child(pickup_voice)
+	delivery_sound.volume_db = -6.0
+	delivery_sound.stream = load(MUSIC_DIR + MONEY_SOUND_FILE) as AudioStream
+	add_child(delivery_sound)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	get_viewport().size_changed.connect(_frame_board)
 	_build_pickup_display()
@@ -163,8 +168,10 @@ func _start_run() -> void:
 
 func _reset_session() -> void:
 	pickup_voice.stop()
+	delivery_sound.stop()
 	session = Session.new(layout.size, ROUND_SEED, layout)
 	session.ingredient_picked.connect(_play_pickup_voice)
+	session.order_delivered.connect(delivery_sound.play)
 
 
 func _play_pickup_voice(kind: String) -> void:

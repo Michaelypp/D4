@@ -5,6 +5,7 @@ class_name Session
 extends RefCounted
 
 signal ingredient_picked(kind: String)
+signal order_delivered
 
 enum Delivery { NONE, NEED_MORE, TOO_MANY, COMPLETE, TIMED_OUT, WRONG_RECIPE, DISCARDED }
 
@@ -136,6 +137,7 @@ func _try_delivery() -> void:
 	score += DELIVERY_BONUS
 	delivery_result = Delivery.COMPLETE
 	_spawn_customer()
+	order_delivered.emit()
 
 
 func _ingredient_count(items: Dictionary[String, int]) -> int:
