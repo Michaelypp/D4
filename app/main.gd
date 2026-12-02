@@ -4,12 +4,13 @@ extends Node3D
 
 const TICK_SECONDS := 0.2
 const MOVE_SECONDS := 0.17
-const HUD_HEIGHT := 124.0
+const HUD_TITLE_HEIGHT := 38.0
+const HUD_HEIGHT := 124.0 + HUD_TITLE_HEIGHT
 const CAMERA_OFFSET := Vector3(0, 20, 10)
 const ROUND_SEED := 121
 const SCORES_PATH := "user://restaurant_scores.cfg"
 const MUSIC_DIR := "res://assets/"
-const MONEY_SOUND_FILE := "Money Cash Sound Effect 🔊 Free Download Meme, Gaming, Edit Use.mp3"
+const MONEY_SOUND := "res://assets/delivery-cash.wav"
 const MUSIC_TITLE := "Dave the Diver Soundtrack"
 const MUSIC_TAIL := "데이브 더 다이버 사운드트랙.mp3"
 const MUSIC_SUFFIX := MUSIC_TITLE + " - " + MUSIC_TAIL
@@ -24,10 +25,10 @@ const RESTAURANT_COLORS := {
 	"03 Dining Room": Color("97709b"),
 }
 const PICKUP_VOICES := {
-	Session.INGREDIENT: "res://assets/cucumber.mp3",
-	Session.SALMON: "res://assets/salmon.mp3",
-	Session.RICE: "res://assets/white rice.mp3",
-	Session.NORI: "res://assets/nori.mp3",
+	Session.INGREDIENT: "res://assets/pickup-cucumber.wav",
+	Session.SALMON: "res://assets/pickup-salmon.wav",
+	Session.RICE: "res://assets/pickup-rice.wav",
+	Session.NORI: "res://assets/pickup-nori.wav",
 }
 const DIRECTIONS := {
 	"ui_up": Vector2i.UP,
@@ -57,6 +58,9 @@ var waiting_customer_marker: Node3D
 var customer_material := StandardMaterial3D.new()
 var score_popup := Label3D.new()
 var score_label := Label.new()
+var game_title := Label.new()
+var menu_title := Label.new()
+var title_font := FontVariation.new()
 var order_label := Label.new()
 var order_timer := ProgressBar.new()
 var order_timer_fill := StyleBoxFlat.new()
@@ -72,6 +76,7 @@ var _clock := 0.0
 var _started := false
 var _paused := false
 var _customer_bob := 0.0
+var _title_phase := 0.0
 var _best_scores: Dictionary = {}
 
 
@@ -94,7 +99,7 @@ func _ready() -> void:
 	pickup_voice.volume_db = -3.0
 	add_child(pickup_voice)
 	delivery_sound.volume_db = -6.0
-	delivery_sound.stream = load(MUSIC_DIR + MONEY_SOUND_FILE) as AudioStream
+	delivery_sound.stream = load(MONEY_SOUND) as AudioStream
 	add_child(delivery_sound)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	get_viewport().size_changed.connect(_frame_board)
@@ -198,6 +203,11 @@ func _play_restaurant_music() -> void:
 func _process(delta: float) -> void:
 	if _paused:
 		return
+	if not _started:
+		_title_phase = fposmod(_title_phase + delta, 1.8)
+		var pulse := 1.0 + 0.055 * sin(_title_phase * TAU / 1.8)
+		menu_title.pivot_offset = menu_title.size * 0.5
+		menu_title.scale = Vector2.ONE * pulse
 	if customer_marker.visible and not session.ended:
 		_customer_bob = fposmod(_customer_bob + delta, 1.1)
 		customer_avatar.position.y = 0.11 * (1.0 - cos(_customer_bob * TAU / 1.1))
@@ -459,24 +469,41 @@ func _add_food_detail(
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
-	hud.add_child(score_label)
+	title_font.base_font = load("res://assets/Baloo2.ttf") as Font
+	title_font.variation_opentype = {"wght": 800}
+	hud.add_child(game_title)
+	game_title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	game_title.offset_top = 6.0
+	game_title.text = "Sushi Conveyor"
+	game_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	game_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	game_title.add_theme_font_override("font", title_font)
+	game_title.add_theme_font_size_override("font_size", 28)
+	game_title.add_theme_color_override("font_color", Color("fff0d1"))
+	game_title.add_theme_constant_override("outline_size", 5)
+
+	var hud_details := Control.new()
+	hud.add_child(hud_details)
+	hud_details.position.y = HUD_TITLE_HEIGHT
+	hud_details.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_details.add_child(score_label)
 	score_label.position = Vector2(16, 12)
 	score_label.add_theme_font_size_override("font_size", 24)
 	score_label.add_theme_constant_override("outline_size", 6)
-	hud.add_child(status_label)
+	hud_details.add_child(status_label)
 	status_label.position = Vector2(16, 62)
 	status_label.add_theme_font_size_override("font_size", 20)
 	status_label.add_theme_constant_override("outline_size", 6)
-	hud.add_child(level_label)
+	hud_details.add_child(level_label)
 	level_label.position = Vector2(16, 84)
 	level_label.add_theme_font_size_override("font_size", 18)
 	level_label.add_theme_constant_override("outline_size", 6)
-	hud.add_child(order_label)
+	hud_details.add_child(order_label)
 	order_label.position = Vector2(16, 40)
 	order_label.add_theme_font_size_override("font_size", 20)
 	order_label.add_theme_constant_override("outline_size", 6)
 	order_label.add_theme_color_override("font_color", Color("ffb9f9"))
-	hud.add_child(order_timer)
+	hud_details.add_child(order_timer)
 	order_timer.position = Vector2(16, 108)
 	order_timer.size = Vector2(190, 6)
 	order_timer.max_value = Session.ORDER_TICKS
@@ -562,12 +589,12 @@ func _add_customer_part(parent: Node3D, mesh: PrimitiveMesh, offset: Vector3) ->
 func _build_start_menu(hud: CanvasLayer) -> void:
 	var rows := _center_panel(hud, start_panel)
 	rows.add_theme_constant_override("separation", 10)
-	var title := Label.new()
-	title.text = "SUSHI CONVEYOR"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", Color("fff0d1"))
-	rows.add_child(title)
+	menu_title.text = "Sushi Conveyor"
+	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_title.add_theme_font_override("font", title_font)
+	menu_title.add_theme_font_size_override("font_size", 38)
+	menu_title.add_theme_color_override("font_color", Color("fff0d1"))
+	rows.add_child(menu_title)
 	start_map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(start_map_label)
 	var play := Button.new()
@@ -687,6 +714,7 @@ func _draw_pickup() -> void:
 		"%s  ·  %d × %d  ·  Best: %d" % [restaurant, layout.size.x, layout.size.y, best]
 	)
 	score_label.visible = _started
+	game_title.visible = _started
 	order_label.visible = _started
 	status_label.visible = _started
 	level_label.visible = _started
