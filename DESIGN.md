@@ -5,7 +5,7 @@ to learn where your project is headed. Replace each _italic prompt_.
 
 ## Target
 
-The player steers a robot chef and its conveyor belt through a 20 × 20 sushi restaurant, including the walls. Each ingredient collected adds a point and a belt segment, making the restaurant harder to navigate. The planned delivery system lets the robot carry ingredients to customers waiting beside walls.
+The player steers a robot chef and its conveyor belt through three sushi restaurants with different footprints and obstacles. Each ingredient collected adds a point and a belt segment, making the restaurant harder to navigate. The robot carries cucumber, salmon, rice, and nori to customers waiting beside walls.
 
 ## Menu choices
 

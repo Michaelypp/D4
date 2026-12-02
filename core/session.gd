@@ -8,7 +8,9 @@ enum Delivery { NONE, NEED_MORE, TOO_MANY, COMPLETE, TIMED_OUT, WRONG_RECIPE, DI
 
 const INGREDIENT := "Cucumber"
 const SALMON := "Salmon"
-const INGREDIENT_TYPES := [INGREDIENT, SALMON]
+const RICE := "Rice"
+const NORI := "Nori"
+const INGREDIENT_TYPES := [INGREDIENT, SALMON, RICE, NORI]
 const STOCK_PER_TYPE := 2
 const DELIVERY_BONUS := 5
 const ORDER_TICKS := 100

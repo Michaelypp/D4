@@ -236,6 +236,7 @@ func test_timeout_replaces_customer_and_adds_one_empty_segment() -> void:
 	assert_eq(session.delivery_result, Session.Delivery.TIMED_OUT)
 	assert_true(session.customer_cell != old_customer)
 	assert_eq(session.customer_ticks_left, Session.ORDER_TICKS)
+	session.ingredients = {Vector2i(1, 1): Session.INGREDIENT}
 	var tail: Vector2i = session.dragon.body.back()
 	session.tick()
 	assert_eq(session.dragon.body.size(), 6)

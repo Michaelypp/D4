@@ -4,9 +4,9 @@
 class_name Stage
 extends Node3D
 
-const SKY_TOP := Color("2a0f4a")
-const HORIZON := Color("f06aa0")  # dusk; the fog uses it too, so the floor melts into the sky
-const EARTH := Color("3a2f2a")  # warm dark ground beyond the board
+const SKY_TOP := Color("192b34")
+const HORIZON := Color("51655a")
+const EARTH := Color("231c19")
 
 var rng := RandomNumberGenerator.new()  # seeded, so the stage looks the same every load
 
@@ -37,7 +37,7 @@ static func _use_vertex_colors(mesh: Mesh) -> void:
 
 ## tiles maps each cell (Vector2i) to a kind name ("floor", "wall", ...); meshes maps
 ## kind names to the kit's meshes. A new kind needs a mesh, not new code here.
-func _init(tiles: Dictionary, meshes: Dictionary) -> void:
+func _init(tiles: Dictionary, meshes: Dictionary, board_size: Vector2i) -> void:
 	rng.seed = 121
 	add_child(_world())
 	add_child(_sun())
@@ -50,6 +50,8 @@ func _init(tiles: Dictionary, meshes: Dictionary) -> void:
 		else:
 			push_warning("The kit has no piece named %s; add one and run deno task art" % kind)
 	add_child(_skirt())
+	add_child(_floorboards(board_size))
+	_add_lanterns(board_size)
 
 
 ## Sky, ambient light, tonemapping, glow, ambient occlusion, and fog in one resource.
@@ -115,6 +117,58 @@ func _skirt() -> MeshInstance3D:
 	skirt.mesh = plane
 	skirt.position.y = -0.3
 	return skirt
+
+
+func _floorboards(board_size: Vector2i) -> MultiMeshInstance3D:
+	var wood := StandardMaterial3D.new()
+	wood.vertex_color_use_as_albedo = true
+	wood.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var plank := BoxMesh.new()
+	plank.size = Vector3(160, 0.02, 0.69)
+	plank.material = wood
+	var boards := MultiMesh.new()
+	boards.transform_format = MultiMesh.TRANSFORM_3D
+	boards.use_colors = true
+	boards.mesh = plank
+	boards.instance_count = 160
+	var shades := [Color("352822"), Color("40302a"), Color("392925"), Color("48372e")]
+	for index in boards.instance_count:
+		var z := board_size.y / 2.0 + (index - 80) * 0.75
+		boards.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(0, -0.27, z)))
+		boards.set_instance_color(index, shades[index % shades.size()])
+	var floorboards := MultiMeshInstance3D.new()
+	floorboards.multimesh = boards
+	floorboards.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return floorboards
+
+
+func _add_lanterns(board_size: Vector2i) -> void:
+	var bronze := StandardMaterial3D.new()
+	bronze.albedo_color = Color("896044")
+	var stand := CylinderMesh.new()
+	stand.top_radius = 0.36
+	stand.bottom_radius = 0.45
+	stand.height = 0.40
+	stand.material = bronze
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color("ffca81")
+	paper.emission_enabled = true
+	paper.emission = Color("d69441")
+	var shade := SphereMesh.new()
+	shade.radius = 0.42
+	shade.height = 0.84
+	shade.material = paper
+	for x: float in [-2.0, board_size.x + 2.0]:
+		for depth: float in [0.18, 0.50, 0.82]:
+			var z := board_size.y * depth
+			var base := MeshInstance3D.new()
+			base.mesh = stand
+			base.position = Vector3(x, -0.03, z)
+			add_child(base)
+			var lantern := MeshInstance3D.new()
+			lantern.mesh = shade
+			lantern.position = Vector3(x, 0.57, z)
+			add_child(lantern)
 
 
 ## One MultiMesh draws a copy of mesh in every cell, placed exactly as the kit modeled it.

@@ -38,6 +38,8 @@ var order_timer := ProgressBar.new()
 var order_timer_fill := StyleBoxFlat.new()
 var status_label := Label.new()
 var level_label := Label.new()
+var start_panel := PanelContainer.new()
+var start_map_label := Label.new()
 var game_over_panel := PanelContainer.new()
 var final_score_label := Label.new()
 var _movement: Tween
@@ -84,21 +86,10 @@ func _select_level() -> void:
 ## Input arrives as events, so even a tap shorter than one frame is never missed.
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
-		if levels.size() > 1 and (not _started or session.ended):
-			level_index = (level_index + 1) % levels.size()
-			_select_level()
+		_next_level()
 		return
 	if event.is_action_pressed("ui_accept"):
-		if _started and not session.ended:
-			return
-		if session.ended:
-			session = Session.new(layout.size, ROUND_SEED, layout)
-			_clear_score_popup()
-			_draw_dragon()
-		_started = true
-		_paused = false
-		_clock = 0.0
-		_draw_pickup()
+		_start_run()
 		return
 	if not _started or session.ended:
 		return
@@ -121,6 +112,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		for action in DIRECTIONS:
 			if event.is_action_pressed(action):
 				session.dragon.turn(DIRECTIONS[action])
+
+
+func _next_level() -> void:
+	if levels.size() > 1 and (not _started or session.ended):
+		level_index = (level_index + 1) % levels.size()
+		_select_level()
+
+
+func _start_run() -> void:
+	if _started and not session.ended:
+		return
+	if session.ended:
+		session = Session.new(layout.size, ROUND_SEED, layout)
+		_clear_score_popup()
+		_draw_dragon()
+	_started = true
+	_paused = false
+	_clock = 0.0
+	_draw_pickup()
 
 
 func _process(delta: float) -> void:
@@ -184,7 +194,7 @@ func _record_best_score() -> void:
 func _build_stage() -> void:
 	if stage != null:
 		stage.free()
-	stage = Stage.new(layout.tiles, meshes)
+	stage = Stage.new(layout.tiles, meshes, layout.size)
 	add_child(stage)
 	var center := Vector3(layout.size.x / 2.0, 0.0, layout.size.y / 2.0)
 	camera.position = center + CAMERA_OFFSET
@@ -279,6 +289,13 @@ func _build_pickup_display() -> void:
 		salmon_marker.add_child(stripe)
 	_add_ingredient_markers(Session.INGREDIENT, cucumber_marker)
 	_add_ingredient_markers(Session.SALMON, salmon_marker)
+	var rice := SphereMesh.new()
+	rice.radius = 0.29
+	rice.height = 0.24
+	_add_ingredient_markers(Session.RICE, _make_ingredient_marker(rice, Color("fff4dc")))
+	var nori := BoxMesh.new()
+	nori.size = Vector3(0.52, 0.13, 0.45)
+	_add_ingredient_markers(Session.NORI, _make_ingredient_marker(nori, Color("197271")))
 	collision_marker.text = "×"
 	collision_marker.font_size = 96
 	collision_marker.outline_size = 14
@@ -326,6 +343,7 @@ func _build_pickup_display() -> void:
 	order_timer_fill.set_corner_radius_all(3)
 	order_timer.add_theme_stylebox_override("background", timer_track)
 	order_timer.add_theme_stylebox_override("fill", order_timer_fill)
+	_build_start_menu(hud)
 	_build_game_over(hud)
 
 
@@ -396,24 +414,76 @@ func _add_customer_part(parent: Node3D, mesh: PrimitiveMesh, offset: Vector3) ->
 	parent.add_child(part)
 
 
-func _build_game_over(hud: CanvasLayer) -> void:
+func _build_start_menu(hud: CanvasLayer) -> void:
+	var rows := _center_panel(hud, start_panel)
+	rows.add_theme_constant_override("separation", 10)
+	var title := Label.new()
+	title.text = "SUSHI CONVEYOR"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color("fff0d1"))
+	rows.add_child(title)
+	start_map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(start_map_label)
+	var play := Button.new()
+	play.text = "Start order"
+	play.focus_mode = Control.FOCUS_NONE
+	_style_menu_button(play, Color("dda565"), Color("251d18"))
+	play.pressed.connect(_start_run)
+	rows.add_child(play)
+	var maps := Button.new()
+	maps.text = "Next restaurant  ·  Tab"
+	maps.focus_mode = Control.FOCUS_NONE
+	_style_menu_button(maps, Color("304e49"), Color("fff0d1"))
+	maps.pressed.connect(_next_level)
+	maps.visible = levels.size() > 1
+	rows.add_child(maps)
+	var controls := Label.new()
+	controls.text = "Arrow keys to steer\nP to pause  ·  X to discard cargo"
+	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(controls)
+
+
+func _style_menu_button(button: Button, background: Color, ink: Color) -> void:
+	button.custom_minimum_size.y = 38
+	for state: String in ["normal", "hover", "pressed"]:
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(7)
+		style.bg_color = background
+		if state == "hover":
+			style.bg_color = background.lightened(0.14)
+		elif state == "pressed":
+			style.bg_color = background.darkened(0.12)
+		button.add_theme_stylebox_override(state, style)
+		button.add_theme_color_override("font_%s_color" % state, ink)
+	button.add_theme_color_override("font_color", ink)
+
+
+func _center_panel(hud: CanvasLayer, panel: PanelContainer) -> VBoxContainer:
 	var center := CenterContainer.new()
 	hud.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.offset_top = HUD_HEIGHT
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(game_over_panel)
-	game_over_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(panel)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.04, 0.06, 0.10, 0.88)
+	background.bg_color = Color(0.055, 0.106, 0.10, 0.95)
+	background.border_color = Color("587363")
+	background.set_border_width_all(1)
 	background.set_corner_radius_all(12)
 	background.content_margin_left = 24
 	background.content_margin_right = 24
 	background.content_margin_top = 14
 	background.content_margin_bottom = 14
-	game_over_panel.add_theme_stylebox_override("panel", background)
+	panel.add_theme_stylebox_override("panel", background)
 	var rows := VBoxContainer.new()
-	game_over_panel.add_child(rows)
+	panel.add_child(rows)
+	return rows
+
+
+func _build_game_over(hud: CanvasLayer) -> void:
+	var rows := _center_panel(hud, game_over_panel)
 	var title := Label.new()
 	title.text = "GAME OVER"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -459,7 +529,7 @@ func _draw_pickup() -> void:
 	waiting_customer_marker.visible = session.waiting_customer_cell != Session.NO_CUSTOMER_CELL
 	waiting_customer_marker.position = _center(session.waiting_customer_cell)
 	order_label.text = ""
-	order_timer.visible = customer_marker.visible
+	order_timer.visible = _started and customer_marker.visible
 	if customer_marker.visible:
 		_draw_order_progress()
 	collision_marker.visible = session.ended
@@ -467,16 +537,22 @@ func _draw_pickup() -> void:
 	game_over_panel.visible = session.ended
 	var restaurant := level_names[level_index]
 	var best := int(_best_scores.get(restaurant, 0))
+	start_panel.visible = not _started
+	start_map_label.text = (
+		"%s  ·  %d × %d  ·  Best: %d" % [restaurant, layout.size.x, layout.size.y, best]
+	)
+	score_label.visible = _started
+	order_label.visible = _started
+	status_label.visible = _started
+	level_label.visible = _started
 	final_score_label.text = "Final score: %d  ·  Best: %d" % [session.score, best]
 	level_label.text = "%s  ·  Best: %d" % [restaurant, best]
-	if not _started and levels.size() > 1:
-		level_label.text += "  ·  Tab to change"
-	elif _started and not session.ended and not _paused:
+	if _started and not session.ended and not _paused:
 		level_label.text += "  ·  P to pause"
 	if waiting_customer_marker.visible:
 		level_label.text += "  ·  1 waiting"
 	if not _started:
-		status_label.text = "Press Enter or Space to start · Arrow keys to steer"
+		status_label.text = ""
 	elif _paused:
 		status_label.text = "Paused · Press P to resume"
 	else:

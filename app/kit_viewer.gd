@@ -25,7 +25,7 @@ var _angle := 0.0
 
 func _ready() -> void:
 	meshes = Stage.load_kit()
-	add_child(Stage.new(Board.bordered(SIZE).tiles, meshes))
+	add_child(Stage.new(Board.bordered(SIZE).tiles, meshes, SIZE))
 	var placed := Kit.layout(SAMPLE)
 	for i in SAMPLE.size():
 		var piece: String = Kit.Piece.keys()[placed[i][0]].to_lower()
