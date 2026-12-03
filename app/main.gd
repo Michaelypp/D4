@@ -5,7 +5,9 @@ extends Node3D
 const TICK_SECONDS := 0.2
 const MOVE_SECONDS := 0.17
 const HUD_TITLE_HEIGHT := 94.0
-const HUD_HEIGHT := 124.0 + HUD_TITLE_HEIGHT
+const HUD_MARGIN := 12.0
+const HUD_PANEL_HEIGHT := 132.0
+const HUD_PANEL_WIDTH := 560.0
 const CAMERA_OFFSET := Vector3(0, 20, 10)
 const ROUND_SEED := 121
 const SCORES_PATH := "user://restaurant_scores.cfg"
@@ -57,6 +59,7 @@ var customer_hint := Label3D.new()
 var waiting_customer_marker: Node3D
 var customer_material := StandardMaterial3D.new()
 var score_popup := Label3D.new()
+var hud_panel := PanelContainer.new()
 var score_label := Label.new()
 var game_title := Label.new()
 var menu_title := Label.new()
@@ -287,11 +290,20 @@ func _frame_board() -> void:
 	var menu_title_size := clampi(roundi(viewport_size.x * 0.10), 34, 64)
 	game_title.add_theme_font_size_override("font_size", hud_title_size)
 	menu_title.add_theme_font_size_override("font_size", menu_title_size)
-	var play_height := maxf(1.0, viewport_size.y - HUD_HEIGHT)
+	var hud_half_width := maxf(1.0, minf(HUD_PANEL_WIDTH, viewport_size.x - 2.0 * HUD_MARGIN)) / 2.0
+	hud_panel.offset_left = -hud_half_width
+	hud_panel.offset_right = hud_half_width
+	var bottom_space := maxf(HUD_PANEL_HEIGHT, hud_panel.size.y) + 2.0 * HUD_MARGIN
+	for panel in [start_panel, game_over_panel]:
+		var center := panel.get_parent() as Control
+		center.offset_bottom = -bottom_space
+	var play_height := maxf(1.0, viewport_size.y - HUD_TITLE_HEIGHT - bottom_space)
 	var play_width := maxf(1.0, viewport_size.x)
 	var board_size := float(maxi(layout.size.x, layout.size.y)) * 1.10
 	camera.size = board_size * viewport_size.y / minf(play_height, play_width)
-	camera.v_offset = camera.size * HUD_HEIGHT / (2.0 * maxf(viewport_size.y, 1.0))
+	camera.v_offset = (
+		camera.size * (HUD_TITLE_HEIGHT - bottom_space) / (2.0 * maxf(viewport_size.y, 1.0))
+	)
 
 
 func _draw_dragon(animate := false) -> void:
@@ -492,30 +504,45 @@ func _build_hud() -> void:
 	game_title.add_theme_color_override("font_color", Color("fff0d1"))
 	game_title.add_theme_constant_override("outline_size", 5)
 
-	var hud_details := Control.new()
-	hud.add_child(hud_details)
-	hud_details.position.y = HUD_TITLE_HEIGHT
-	hud_details.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_details.add_child(score_label)
-	score_label.position = Vector2(16, 12)
+	hud.add_child(hud_panel)
+	hud_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hud_panel.offset_top = -HUD_PANEL_HEIGHT - HUD_MARGIN
+	hud_panel.offset_bottom = -HUD_MARGIN
+	hud_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color("101b19")
+	background.border_color = Color("587363")
+	background.set_border_width_all(1)
+	background.set_corner_radius_all(12)
+	background.content_margin_left = 16
+	background.content_margin_right = 16
+	background.content_margin_top = 8
+	background.content_margin_bottom = 8
+	hud_panel.add_theme_stylebox_override("panel", background)
+
+	var rows := VBoxContainer.new()
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_theme_constant_override("separation", 2)
+	hud_panel.add_child(rows)
+	for label: Label in [score_label, order_label, status_label, level_label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	score_label.add_theme_font_size_override("font_size", 24)
-	score_label.add_theme_constant_override("outline_size", 6)
-	hud_details.add_child(status_label)
-	status_label.position = Vector2(16, 62)
-	status_label.add_theme_font_size_override("font_size", 20)
-	status_label.add_theme_constant_override("outline_size", 6)
-	hud_details.add_child(level_label)
-	level_label.position = Vector2(16, 84)
-	level_label.add_theme_font_size_override("font_size", 18)
-	level_label.add_theme_constant_override("outline_size", 6)
-	hud_details.add_child(order_label)
-	order_label.position = Vector2(16, 40)
 	order_label.add_theme_font_size_override("font_size", 20)
-	order_label.add_theme_constant_override("outline_size", 6)
 	order_label.add_theme_color_override("font_color", Color("ffb9f9"))
-	hud_details.add_child(order_timer)
-	order_timer.position = Vector2(16, 108)
-	order_timer.size = Vector2(190, 6)
+	status_label.add_theme_font_size_override("font_size", 20)
+	level_label.add_theme_font_size_override("font_size", 18)
+	level_label.add_theme_color_override("font_color", Color("bdd1c6"))
+
+	rows.add_child(score_label)
+	rows.add_child(order_label)
+	rows.add_child(order_timer)
+	order_timer.custom_minimum_size = Vector2(0, 6)
+	rows.add_child(status_label)
+	rows.add_child(level_label)
 	order_timer.max_value = Session.ORDER_TICKS
 	order_timer.show_percentage = false
 	order_timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -527,6 +554,7 @@ func _build_hud() -> void:
 	order_timer.add_theme_stylebox_override("fill", order_timer_fill)
 	_build_start_menu(hud)
 	_build_game_over(hud)
+	hud_panel.resized.connect(_frame_board, CONNECT_DEFERRED)
 
 
 func _build_customer_marker() -> void:
@@ -644,7 +672,7 @@ func _center_panel(hud: CanvasLayer, panel: PanelContainer) -> VBoxContainer:
 	var center := CenterContainer.new()
 	hud.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.offset_top = HUD_HEIGHT
+	center.offset_top = HUD_TITLE_HEIGHT
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(panel)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -722,11 +750,8 @@ func _draw_pickup() -> void:
 	start_map_label.text = (
 		"%s  ·  %d × %d  ·  Best: %d" % [restaurant, layout.size.x, layout.size.y, best]
 	)
-	score_label.visible = _started
+	hud_panel.visible = _started
 	game_title.visible = _started
-	order_label.visible = _started
-	status_label.visible = _started
-	level_label.visible = _started
 	final_score_label.text = "Final score: %d  ·  Best: %d" % [session.score, best]
 	level_label.text = "%s  ·  Best: %d" % [restaurant, best]
 	if _started and not session.ended and not _paused:
