@@ -7,7 +7,7 @@ Steer a robot chef through a sushi restaurant and complete orders. Collect cucum
 
 ## How to Play
 - Start order or Enter / Space: Start a run
-- Arrow keys: Steer the robot chef
+- Arrow keys: Start the run and steer the robot chef
 - P: Pause or resume
 - X: Discard cargo
 - Tab: Switch restaurants before starting or after a crash
