@@ -5,7 +5,8 @@ extends Node3D
 const TICK_SECONDS := 0.2
 const MOVE_SECONDS := 0.17
 const HUD_TITLE_HEIGHT := 94.0
-const HUD_HEIGHT := 124.0 + HUD_TITLE_HEIGHT
+const HUD_HEIGHT := 162.0 + HUD_TITLE_HEIGHT
+const ROBOT_HINT_HEIGHT := 2.3
 const CAMERA_OFFSET := Vector3(0, 20, 10)
 const ROUND_SEED := 121
 const SCORES_PATH := "user://restaurant_scores.cfg"
@@ -64,7 +65,8 @@ var title_font := FontVariation.new()
 var order_label := Label.new()
 var order_timer := ProgressBar.new()
 var order_timer_fill := StyleBoxFlat.new()
-var status_label := Label.new()
+var status_label := Label3D.new()
+var map_legend := GridContainer.new()
 var level_label := Label.new()
 var start_panel := PanelContainer.new()
 var start_map_label := Label.new()
@@ -201,6 +203,8 @@ func _play_restaurant_music() -> void:
 
 
 func _process(delta: float) -> void:
+	if status_label.visible and not segments.is_empty():
+		status_label.position = segments[0].position + Vector3.UP * ROBOT_HINT_HEIGHT
 	if _paused:
 		return
 	if not _started:
@@ -277,6 +281,7 @@ func _build_stage() -> void:
 
 func _frame_board() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
+	map_legend.position.x = maxf(12.0, (viewport_size.x - map_legend.get_minimum_size().x) / 2.0)
 	var hud_title_size := clampi(roundi(viewport_size.x * 0.055), 34, 58)
 	var menu_title_size := clampi(roundi(viewport_size.x * 0.10), 34, 64)
 	game_title.add_theme_font_size_override("font_size", hud_title_size)
@@ -491,25 +496,27 @@ func _build_hud() -> void:
 	hud_details.position.y = HUD_TITLE_HEIGHT
 	hud_details.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_details.add_child(score_label)
-	score_label.position = Vector2(16, 12)
-	score_label.add_theme_font_size_override("font_size", 24)
+	score_label.position = Vector2(16, 6)
+	score_label.add_theme_font_size_override("font_size", 30)
 	score_label.add_theme_constant_override("outline_size", 6)
-	hud_details.add_child(status_label)
-	status_label.position = Vector2(16, 62)
-	status_label.add_theme_font_size_override("font_size", 20)
-	status_label.add_theme_constant_override("outline_size", 6)
+	add_child(status_label)
+	status_label.font_size = 64
+	status_label.outline_size = 16
+	status_label.pixel_size = 0.006
+	status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	status_label.no_depth_test = true
 	hud_details.add_child(level_label)
-	level_label.position = Vector2(16, 84)
-	level_label.add_theme_font_size_override("font_size", 18)
+	level_label.position = Vector2(16, 73)
+	level_label.add_theme_font_size_override("font_size", 21)
 	level_label.add_theme_constant_override("outline_size", 6)
 	hud_details.add_child(order_label)
-	order_label.position = Vector2(16, 40)
-	order_label.add_theme_font_size_override("font_size", 20)
+	order_label.position = Vector2(16, 45)
+	order_label.add_theme_font_size_override("font_size", 24)
 	order_label.add_theme_constant_override("outline_size", 6)
 	order_label.add_theme_color_override("font_color", Color("ffb9f9"))
 	hud_details.add_child(order_timer)
-	order_timer.position = Vector2(16, 108)
-	order_timer.size = Vector2(190, 6)
+	order_timer.position = Vector2(16, 101)
+	order_timer.size = Vector2(190, 7)
 	order_timer.max_value = Session.ORDER_TICKS
 	order_timer.show_percentage = false
 	order_timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -519,8 +526,41 @@ func _build_hud() -> void:
 	order_timer_fill.set_corner_radius_all(3)
 	order_timer.add_theme_stylebox_override("background", timer_track)
 	order_timer.add_theme_stylebox_override("fill", order_timer_fill)
+	_build_map_legend(hud_details)
 	_build_start_menu(hud)
 	_build_game_over(hud)
+
+
+func _build_map_legend(parent: Control) -> void:
+	parent.add_child(map_legend)
+	map_legend.position.y = 116
+	map_legend.columns = 3
+	map_legend.add_theme_constant_override("h_separation", 16)
+	var colors := {
+		"Cucumber": Color("8ac43f"),
+		"Salmon": Color("ff7944"),
+		"Rice": Color("fff0cf"),
+		"Nori": Color("749a49"),
+		"Order / Ready": Color("e449e0"),
+		"Waiting": Color("7285ce"),
+	}
+	for entry: String in colors:
+		var item := HBoxContainer.new()
+		map_legend.add_child(item)
+		var swatch := ColorRect.new()
+		swatch.custom_minimum_size = Vector2(12, 12)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		swatch.color = colors[entry]
+		item.add_child(swatch)
+		if entry == "Order / Ready":
+			var ready_swatch := swatch.duplicate() as ColorRect
+			ready_swatch.color = Color("ffe180")
+			item.add_child(ready_swatch)
+		var caption := Label.new()
+		caption.text = entry
+		caption.add_theme_font_size_override("font_size", 16)
+		caption.add_theme_constant_override("outline_size", 5)
+		item.add_child(caption)
 
 
 func _build_customer_marker() -> void:
@@ -719,7 +759,7 @@ func _draw_pickup() -> void:
 	score_label.visible = _started
 	game_title.visible = _started
 	order_label.visible = _started
-	status_label.visible = _started
+	map_legend.visible = _started
 	level_label.visible = _started
 	final_score_label.text = "Final score: %d  ·  Best: %d" % [session.score, best]
 	level_label.text = "%s  ·  Best: %d" % [restaurant, best]
@@ -734,22 +774,24 @@ func _draw_pickup() -> void:
 	else:
 		match session.delivery_result:
 			Session.Delivery.NEED_MORE:
-				status_label.text = "Collect the missing ingredients, then return."
+				status_label.text = "Need more ingredients"
 			Session.Delivery.TOO_MANY:
-				status_label.text = "Too much cargo. Press X to discard it."
+				status_label.text = "Too much cargo · X to discard"
 			Session.Delivery.COMPLETE:
-				status_label.text = "Delivered! +%d points" % Session.DELIVERY_BONUS
+				status_label.text = "Delivered!"
 			Session.Delivery.TIMED_OUT:
-				status_label.text = "Order expired. +1 empty belt segment."
+				status_label.text = "Order expired · +1 empty belt"
 			Session.Delivery.WRONG_RECIPE:
-				status_label.text = "Wrong recipe. Cargo cleared, +1 empty segment."
+				status_label.text = "Wrong recipe · Cargo cleared"
 			Session.Delivery.DISCARDED:
-				status_label.text = "Cargo discarded. Collect a fresh order."
+				status_label.text = "Cargo discarded"
 			_:
 				if session.order_ready():
-					status_label.text = "Order ready. Drive to the gold marker."
+					status_label.text = "Ready · Drive to gold"
 				else:
-					status_label.text = "" if session.cargo.is_empty() else "X: discard cargo"
+					status_label.text = ""
+	status_label.visible = _started and not session.ended and not status_label.text.is_empty()
+	status_label.position = segments[0].position + Vector3.UP * ROBOT_HINT_HEIGHT
 
 
 func _draw_order_progress() -> void:
