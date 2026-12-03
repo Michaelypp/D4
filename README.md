@@ -3,7 +3,8 @@
 Steer a robot chef through a sushi restaurant and complete orders. Collect cucumber, salmon, rice, and nori and bring the exact ingredients to a customer before time runs out. Each item pickup adds one point and segment to the conveyor belt, Successful deliveries add on bonus points that shorten the conveyor belt so there is more room to move around.
 
 [Play Sushi Conveyor](https://michaelypp.github.io/D4/)
-![Sushi Conveyor gameplay showing the robot chef, conveyor belt, and customer order](docs/game_screenshot.png)
+![Game Starting Page](docs/game_screenshot.png)
+![Sushi Conveyor gameplay showing the robot chef, conveyor belt, and customer order](docs/game_screenshot2.png)
 
 ## How to Play
 - Start order or Enter / Space: Start a run
