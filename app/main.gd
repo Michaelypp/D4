@@ -176,6 +176,7 @@ func _start_run() -> void:
 	_started = true
 	_paused = false
 	_clock = 0.0
+	_frame_board()
 	_play_restaurant_music()
 	_draw_pickup()
 
@@ -293,13 +294,19 @@ func _frame_board() -> void:
 	var hud_half_width := maxf(1.0, minf(HUD_PANEL_WIDTH, viewport_size.x - 2.0 * HUD_MARGIN)) / 2.0
 	hud_panel.offset_left = -hud_half_width
 	hud_panel.offset_right = hud_half_width
-	var bottom_space := maxf(HUD_PANEL_HEIGHT, hud_panel.size.y) + 2.0 * HUD_MARGIN
-	for panel in [start_panel, game_over_panel]:
-		var center := panel.get_parent() as Control
-		center.offset_bottom = -bottom_space
-	var play_height := maxf(1.0, viewport_size.y - HUD_TITLE_HEIGHT - bottom_space)
 	var play_width := maxf(1.0, viewport_size.x)
 	var board_size := float(maxi(layout.size.x, layout.size.y)) * 1.10
+	if not _started:
+		var preview_span := maxf(1.0, minf(viewport_size.y, play_width))
+		camera.size = board_size * viewport_size.y / preview_span
+		camera.v_offset = 0.0
+		return
+
+	var bottom_space := maxf(HUD_PANEL_HEIGHT, hud_panel.size.y) + 2.0 * HUD_MARGIN
+	var game_over_center := game_over_panel.get_parent() as Control
+	game_over_center.offset_top = HUD_TITLE_HEIGHT
+	game_over_center.offset_bottom = -bottom_space
+	var play_height := maxf(1.0, viewport_size.y - HUD_TITLE_HEIGHT - bottom_space)
 	camera.size = board_size * viewport_size.y / minf(play_height, play_width)
 	camera.v_offset = (
 		camera.size * (HUD_TITLE_HEIGHT - bottom_space) / (2.0 * maxf(viewport_size.y, 1.0))
@@ -672,12 +679,11 @@ func _center_panel(hud: CanvasLayer, panel: PanelContainer) -> VBoxContainer:
 	var center := CenterContainer.new()
 	hud.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.offset_top = HUD_TITLE_HEIGHT
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(panel)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.055, 0.106, 0.10, 0.95)
+	background.bg_color = Color(0.055, 0.106, 0.10, 0.82 if panel == start_panel else 0.95)
 	background.border_color = Color("587363")
 	background.set_border_width_all(1)
 	background.set_corner_radius_all(12)
